@@ -292,6 +292,7 @@
   "menu.sidebar.actions.profile": "Profile",
   "menu.sidebar.actions.reRunSetup": "Re-run Setup",
   "menu.sidebar.actions.setup": "Setup",
+  "menu.sidebar.actions.setupOptimizationsHint": "Please re-run the setup for the analysis optimizations",
   "menu.sidebar.actions.supportNightingale": "Support Nightingale",
   "menu.sidebar.actions.update": "Update",
   "menu.sidebar.actions.updateAvailable": "Update available",

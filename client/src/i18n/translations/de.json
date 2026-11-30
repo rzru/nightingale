@@ -292,6 +292,7 @@
   "menu.sidebar.actions.profile": "Profil",
   "menu.sidebar.actions.reRunSetup": "Einrichtung erneut starten",
   "menu.sidebar.actions.setup": "Einrichtung",
+  "menu.sidebar.actions.setupOptimizationsHint": "Bitte starten Sie die Einrichtung für die Analyse-Optimierungen erneut",
   "menu.sidebar.actions.supportNightingale": "Nightingale unterstützen",
   "menu.sidebar.actions.update": "Update",
   "menu.sidebar.actions.updateAvailable": "Update verfügbar",

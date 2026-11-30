@@ -26,7 +26,14 @@ import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Progress } from '@/shared/components/ui/progress';
 import { useConfig } from '@/shared/config/use-config';
-import { ANALYSIS_QUEUE, CONFIG, MENU, SONGS, SONGS_META } from '@/shared/query-keys';
+import {
+  ANALYSIS_QUEUE,
+  ANALYZER_SETUP_REFRESH,
+  CONFIG,
+  MENU,
+  SONGS,
+  SONGS_META,
+} from '@/shared/query-keys';
 import type { CachePaths } from '@/types/CachePaths';
 import type { SetupProgress } from '@/types/SetupProgress';
 import type { SetupStep } from '@/types/SetupStep';
@@ -342,6 +349,7 @@ export const Setup = () => {
   const invalidatePostSetupState = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: CONFIG }),
+      queryClient.invalidateQueries({ queryKey: ANALYZER_SETUP_REFRESH }),
       queryClient.invalidateQueries({ queryKey: SONGS_META }),
       queryClient.invalidateQueries({ queryKey: SONGS }),
       queryClient.invalidateQueries({ queryKey: MENU }),

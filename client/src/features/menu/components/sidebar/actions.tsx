@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   ChevronsUpDownIcon,
   CogIcon,
@@ -12,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { analyzerSetupRefreshNeeded } from '@/bridge/config';
 import { EXIT_SUPPORTED } from '@/bridge/exit';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useDonationSeen } from '@/features/menu/hooks/use-donation-seen';
@@ -37,8 +39,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/shared/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip';
 import { useIsMobile } from '@/shared/hooks/use-is-mobile';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
+import { ANALYZER_SETUP_REFRESH } from '@/shared/query-keys';
 
 type ActionsProps = {
   registerCallback: (callback: (() => void) | null) => void;
@@ -54,18 +58,40 @@ const profileDialog = (profile: string | null | undefined): 'select-profile' | '
 const menuPlacement = (mobile: boolean): { side: 'top' | 'right'; align: 'start' | 'end' } =>
   mobile ? { side: 'top', align: 'start' } : { side: 'right', align: 'end' };
 
-const AvatarBadge = ({ update, donation }: { update: boolean; donation: boolean }) => {
-  if (!update && !donation) {
+const AvatarBadges = ({
+  update,
+  donation,
+  setup,
+}: {
+  update: boolean;
+  donation: boolean;
+  setup: boolean;
+}) => {
+  if (!update && !donation && !setup) {
     return null;
   }
 
   return (
-    <span
-      aria-label={t(update ? 'menu.sidebar.updateAvailable' : 'menu.sidebar.supportNightingale')}
-      className={`absolute -right-0.5 -top-0.5 size-2 rounded-full ring-2 ring-sidebar ${
-        update ? 'bg-chart-3' : 'bg-pink-500'
-      }`}
-    />
+    <span className="absolute -right-1 -top-1 flex -space-x-0.5">
+      {update && (
+        <span
+          aria-label={t('menu.sidebar.updateAvailable')}
+          className="size-2 rounded-full ring-2 ring-sidebar bg-chart-3"
+        />
+      )}
+      {setup && (
+        <span
+          aria-label={t('menu.sidebar.actions.setupOptimizationsHint')}
+          className="size-2 rounded-full ring-2 ring-sidebar bg-blue-500"
+        />
+      )}
+      {donation && (
+        <span
+          aria-label={t('menu.sidebar.supportNightingale')}
+          className="size-2 rounded-full ring-2 ring-sidebar bg-pink-500"
+        />
+      )}
+    </span>
   );
 };
 
@@ -80,9 +106,13 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
   const update = useUpdate();
   const updateAvailable = update.status === 'available';
 
+  const { data: setupRefreshNeeded } = useQuery({
+    queryKey: ANALYZER_SETUP_REFRESH,
+    queryFn: analyzerSetupRefreshNeeded,
+  });
+
   const { seen: donationSeen } = useDonationSeen();
   const showDonationBadge = !donationSeen;
-  const showDonationAvatarBadge = showDonationBadge && !updateAvailable;
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -171,7 +201,11 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
                 <Avatar>
                   <AvatarFallback>{profileInitials(profile)}</AvatarFallback>
                 </Avatar>
-                <AvatarBadge update={updateAvailable} donation={showDonationAvatarBadge} />
+                <AvatarBadges
+                  update={updateAvailable}
+                  donation={showDonationBadge}
+                  setup={setupRefreshNeeded === true}
+                />
               </div>
               <span className="truncate font-medium">
                 {profile ?? t('menu.sidebar.noSelectedProfile')}
@@ -187,10 +221,25 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
           >
             <DropdownMenuLabel>{t('menu.sidebar.actions.setup')}</DropdownMenuLabel>
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setShouldRunSetup(true)}>
-                <RefreshCcwDotIcon />
-                {t('menu.sidebar.actions.reRunSetup')}
-              </DropdownMenuItem>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuItem onClick={() => setShouldRunSetup(true)}>
+                    <RefreshCcwDotIcon />
+                    {t('menu.sidebar.actions.reRunSetup')}
+                    {setupRefreshNeeded === true && (
+                      <span
+                        aria-label={t('menu.sidebar.actions.setupOptimizationsHint')}
+                        className="ml-auto size-2 rounded-full bg-blue-500"
+                      />
+                    )}
+                  </DropdownMenuItem>
+                </TooltipTrigger>
+                {setupRefreshNeeded === true && (
+                  <TooltipContent side="right">
+                    {t('menu.sidebar.actions.setupOptimizationsHint')}
+                  </TooltipContent>
+                )}
+              </Tooltip>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t('settings.tabs.general')}</DropdownMenuLabel>

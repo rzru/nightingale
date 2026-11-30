@@ -170,6 +170,8 @@ impl LibrarySource {
     }
 }
 
+pub(crate) const ANALYZER_SETUP_REFRESH_VERSION: u32 = 1;
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AppConfig {
@@ -237,6 +239,8 @@ pub struct AppConfig {
     /// `zh-cn`). `None` follows the system language.
     pub language: Option<String>,
     pub language_overrides: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub analyzer_setup_version: Option<u32>,
 }
 
 fn default_data_path_option() -> Option<PathBuf> {
@@ -307,6 +311,7 @@ impl Default for AppConfig {
             song_list_sort: None,
             language: None,
             language_overrides: None,
+            analyzer_setup_version: None,
         }
     }
 }
@@ -327,6 +332,10 @@ impl AppConfig {
         self.data_path
             .clone()
             .unwrap_or_else(Self::default_data_path)
+    }
+
+    pub fn analyzer_setup_refresh_needed(&self) -> bool {
+        self.analyzer_setup_version.unwrap_or(0) < ANALYZER_SETUP_REFRESH_VERSION
     }
 
     fn with_defaults(mut self) -> Self {

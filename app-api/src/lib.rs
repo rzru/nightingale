@@ -340,6 +340,9 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
         // ── Config ───────────────────────────────────────────────────────
         "load_config" => Ok(serde_json::to_value(AppConfig::load()).map_err(serde_err)?),
         "save_config" => save_config_cmd(events, payload),
+        "analyzer_setup_refresh_needed" => Ok(Value::Bool(
+            AppConfig::load().analyzer_setup_refresh_needed(),
+        )),
 
         // ── Backgrounds ─────────────────────────────────────────────────
         "add_custom_background_url" => add_custom_background_url_cmd(payload),

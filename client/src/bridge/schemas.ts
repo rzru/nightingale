@@ -177,6 +177,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
     .nullable(),
   language: nullableString,
   language_overrides: z.record(z.string(), z.string()).nullable(),
+  analyzer_setup_version: nullableNumber,
 });
 
 export const songsMetaSchema: z.ZodType<SongsMeta> = z.object({

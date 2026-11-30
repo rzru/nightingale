@@ -258,6 +258,11 @@ pub fn run_vendor_setup(
     });
 
     mark_ready()?;
+
+    let mut cfg = crate::config::AppConfig::load();
+    cfg.analyzer_setup_version = Some(crate::config::ANALYZER_SETUP_REFRESH_VERSION);
+    cfg.save();
+
     emit(SetupStep::Finish, 100, "Done".to_string());
 
     Ok(())

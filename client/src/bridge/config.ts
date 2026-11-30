@@ -24,3 +24,7 @@ export const saveConfig = async (config: AppConfig): Promise<AppConfig> => {
 
   return saved;
 };
+
+export const analyzerSetupRefreshNeeded = async (): Promise<boolean> => {
+  return await invoke<boolean>('analyzer_setup_refresh_needed');
+};

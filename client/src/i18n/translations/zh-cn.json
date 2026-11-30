@@ -292,6 +292,7 @@
   "menu.sidebar.actions.profile": "档案",
   "menu.sidebar.actions.reRunSetup": "重新运行设置",
   "menu.sidebar.actions.setup": "设置",
+  "menu.sidebar.actions.setupOptimizationsHint": "请重新运行设置以应用分析优化",
   "menu.sidebar.actions.supportNightingale": "支持 Nightingale",
   "menu.sidebar.actions.update": "更新",
   "menu.sidebar.actions.updateAvailable": "有可用更新",

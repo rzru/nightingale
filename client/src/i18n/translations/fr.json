@@ -292,6 +292,7 @@
   "menu.sidebar.actions.profile": "Profil",
   "menu.sidebar.actions.reRunSetup": "Relancer la configuration",
   "menu.sidebar.actions.setup": "Configuration",
+  "menu.sidebar.actions.setupOptimizationsHint": "Veuillez relancer la configuration pour les optimisations d'analyse",
   "menu.sidebar.actions.supportNightingale": "Soutenir le Nightingale",
   "menu.sidebar.actions.update": "Mise à jour",
   "menu.sidebar.actions.updateAvailable": "Mise à jour disponible",
