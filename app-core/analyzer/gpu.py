@@ -102,10 +102,25 @@ def hard_free_gpu(tag: str = "") -> None:
 
 
 def move_to_cpu(model) -> None:
-    """Best-effort eviction of model weights from VRAM to host RAM."""
+    """Best-effort eviction of model weights from VRAM to host RAM.
+
+    Handles torch modules (``.to``), ctranslate2 models (``unload_model``), and
+    the wrapper objects whisperx and the VAD use (recurses into their known
+    model-bearing attributes). ctranslate2 does not respond to ``.to()``; its
+    weights are freed with ``unload_model()``, so missing that call leaves the
+    Whisper model resident on the GPU until the Python object is garbage
+    collected, which is too late for the next analysis phase.
+    """
     if model is None:
         return
-    for attr in ("model", "model_run_obj", "separator"):
+    unload = getattr(model, "unload_model", None)
+    if callable(unload):
+        try:
+            unload()
+        except Exception:
+            pass
+        return
+    for attr in ("model", "model_run_obj", "separator", "vad_model", "vad_pipeline", "segmentation"):
         inner = getattr(model, attr, None)
         if inner is not None and inner is not model:
             try:

@@ -67,7 +67,10 @@ def align_device_for(device: str) -> str:
 
 def compute_type_for(device: str) -> str:
     if device != "cuda":
-        return "float32"
+        # Whisper runs on CPU for cpu/mps (see transcribe.py), where float32
+        # large-v3 costs ~6 GB RAM and is several times slower than int8.
+        # ctranslate2 int8 is the standard CPU fast path.
+        return "int8"
     major, _ = torch.cuda.get_device_capability()
     if major >= 7:
         return "float16"

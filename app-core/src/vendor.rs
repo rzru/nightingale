@@ -765,6 +765,33 @@ pub fn step_install_packages() -> Result<(), String> {
             let stderr = String::from_utf8_lossy(&output.stderr);
             return Err(format!("NeMo install failed: {stderr}"));
         }
+
+        // `faster-whisper` pulls the CPU `onnxruntime` wheel and
+        // `audio-separator[gpu]` pulls `onnxruntime-gpu`; both install under
+        // the same import path, so whichever lands last wins the shared files.
+        // The CPU wheel's build info has no `cuda_version`, which makes
+        // onnxruntime skip loading the bundled CUDA/cuDNN wheels and silently
+        // drop the CUDA provider. Reinstall the GPU wheel last so stem
+        // separation can actually use the GPU.
+        let ort_args: Vec<&str> = vec![
+            "pip",
+            "install",
+            "--reinstall-package",
+            "onnxruntime-gpu",
+            "onnxruntime-gpu",
+            "--python",
+            &py_str,
+        ];
+
+        let output = silent_command(&uv)
+            .args(&ort_args)
+            .output()
+            .map_err(|e| format!("Failed to reinstall onnxruntime-gpu: {e}"))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!("onnxruntime-gpu reinstall failed: {stderr}"));
+        }
     }
 
     Ok(())
