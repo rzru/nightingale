@@ -1,5 +1,5 @@
-import { Grid2X2Icon, ListIcon, ListMusicIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { Grid2X2Icon, ListIcon, ListMusicIcon, XIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
 
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
@@ -53,18 +53,47 @@ export const LibraryToolbar = ({
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setSearch(value), DEBOUNCE_MS);
   };
+  const [hasQuery, setHasQuery] = useState(Boolean(search));
+  const inputRef = useRef<HTMLInputElement>(null);
 
+  const handleInputChange = (value: string) => {
+    setHasQuery(value.length > 0);
+    handleChange(value);
+  };
+
+  const handleClear = () => {
+    clearTimeout(timerRef.current);
+    if (inputRef.current) {
+      inputRef.current.value = '';
+      inputRef.current.focus();
+    }
+    setHasQuery(false);
+    setSearch('');
+  };
   return (
     <div className="grid w-full grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
       <div className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-3 2xl:col-span-1">
         <SidebarTrigger variant="outline" size="icon" className="shrink-0 md:hidden" />
-        <Input
-          defaultValue={search}
-          onChange={({ target: { value } }) => handleChange(value)}
-          className="min-w-0 flex-1"
-          placeholder={t('library.libraryToolbar.searchSongs')}
-          aria-label={t('library.libraryToolbar.searchSongs')}
-        />
+        <div className="relative min-w-0 flex-1">
+          <Input
+            ref={inputRef}
+            defaultValue={search}
+            onChange={({ target: { value } }) => handleInputChange(value)}
+            className="w-full pr-8"
+            placeholder={t('library.libraryToolbar.searchSongs')}
+            aria-label={t('library.libraryToolbar.searchSongs')}
+          />
+          {hasQuery && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="Clear search"
+              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
+            >
+              <XIcon className="size-4" />
+            </button>
+          )}
+        </div>
       </div>
       <Select
         value={status ?? 'all'}
