@@ -35,7 +35,6 @@ below.
 - The Whisper model and voice-activity detector are now released from the GPU as soon as transcription finishes, so forced alignment no longer runs out of memory and falls back to a slow CPU pass on mid-size GPUs.
 - Stem separation now actually uses the NVIDIA GPU on machines with an NVIDIA card, instead of silently falling back to CPU because two ONNX Runtime installs were clobbering each other.
 
-
 ## [1.4.1] - 2026-11-09
 
 ### Fixes
