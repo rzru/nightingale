@@ -173,7 +173,7 @@ const lineClass = (
 ) =>
   hasReading
     ? `flex flex-wrap items-end ${horizontalTextClass[horizontalPosition]} ${gap} ${base}`
-    : `${horizontalTextClass[horizontalPosition]} ${base}`;
+    : `text-balance ${horizontalTextClass[horizontalPosition]} ${base}`;
 
 // --- Component ---
 
@@ -243,8 +243,8 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
   const { segments, romanizationMode } = props;
   const { vertical, horizontal } = lyricPositions(props);
   const scale = clampPlaybackScale(props.scale);
-  const currentFontSize = `clamp(${1.35 * scale}rem, ${7 * scale}svh, ${2.5 * scale}rem)`;
-  const nextFontSize = `clamp(${0.9 * scale}rem, ${4.5 * scale}svh, ${1.5 * scale}rem)`;
+  const currentFontSize = `clamp(${1.35 * scale}rem, min(${7 * scale}svh, ${4 * scale}vw), ${2.5 * scale}rem)`;
+  const nextFontSize = `clamp(${0.9 * scale}rem, min(${4.5 * scale}svh, ${2.8 * scale}vw), ${1.5 * scale}rem)`;
   const { isPlaying, paused } = usePlaybackTransportState();
   const { subscribe, getCurrentTime } = usePlaybackTransportActions();
   const animate = isPlaying && !paused;
