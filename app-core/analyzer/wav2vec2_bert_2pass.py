@@ -41,23 +41,31 @@ def is_supported(language: str) -> bool:
 
 def _chunk_index_for(mid: float, chunks: list[tuple[float, float]]) -> int:
     for i, (start, end) in enumerate(chunks):
-        if start <= mid < end:
+        if mid < end:
             return i
     return len(chunks) - 1
 
 
 def merge_with_pass1(pass1_segments: list[dict], pass2_segments: list[dict]) -> list[dict]:
     """Prefer each line's pass-2 (Wav2Vec2-BERT) timing, but fall back to
-    pass 1 (WhisperX) wherever pass 2 produced no words, or produced words
-    with median confidence below ``MIN_MEDIAN_CONFIDENCE``
+    pass 1 (WhisperX) wherever pass 2 produced no words, produced words with
+    median confidence below ``MIN_MEDIAN_CONFIDENCE``, or landed on a
+    different line than pass 1 (both passes word-count-split long lines the
+    same way, so a mismatch means one pass dropped a line the other kept,
+    which would otherwise pair this line's pass-2 timing with pass 1's text).
     """
+    if len(pass1_segments) != len(pass2_segments):
+        print(
+            "[nightingale:LOG] wav2vec2-bert-2pass: pass 1 and pass 2 mapped to "
+            "different segment counts; keeping pass 1 timing",
+            flush=True,
+        )
+        return pass1_segments
     merged = []
     for p1, p2 in zip(pass1_segments, pass2_segments):
         scores = [w["score"] for w in p2["words"] if w.get("score") is not None]
-        if scores and statistics.median(scores) >= MIN_MEDIAN_CONFIDENCE:
-            merged.append(p2)
-        else:
-            merged.append(p1)
+        confident = scores and statistics.median(scores) >= MIN_MEDIAN_CONFIDENCE
+        merged.append(p2 if confident and p1["text"] == p2["text"] else p1)
     return merged
 
 
