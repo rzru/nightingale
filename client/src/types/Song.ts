@@ -6,6 +6,7 @@ import type { UsdxBundle } from "./UsdxBundle";
 export type Song = {
   path: string;
   file_hash: string;
+  source_id: string | null;
   title: string;
   artist: string;
   album: string;

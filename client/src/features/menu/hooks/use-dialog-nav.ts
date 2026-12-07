@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { NavAction } from '@/app/providers/nav-input-context';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 
+import { dispatchMenuKeyFromNav, isInsideMenuOrListbox } from './menu-nav/dom';
 import { useNavInput } from './use-nav-input';
 
 /**
@@ -42,30 +43,6 @@ function flatIndexFromSegmentLayout(
     flat += segmentSizes[s] ?? 0;
   }
   return flat + slotWithinSegment;
-}
-
-function isInsideMenuOrListbox(el: Element | null): boolean {
-  return el?.closest('[role="menu"], [role="listbox"]') !== null;
-}
-
-/**
- * Radix Select / dropdowns use internal keyboard handling. We translate nav
- * actions into synthetic key events on the focused control.
- */
-function dispatchMenuKeyFromNav(focused: HTMLElement, action: NavAction): void {
-  let key: string | null = null;
-  if (action.up) {
-    key = 'ArrowUp';
-  } else if (action.down) {
-    key = 'ArrowDown';
-  } else if (action.confirm) {
-    key = 'Enter';
-  } else if (action.back) {
-    key = 'Escape';
-  }
-  if (key !== null) {
-    focused.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-  }
 }
 
 export type UseDialogNavOptions = {

@@ -3,10 +3,10 @@ import { useSetAtom } from 'jotai';
 import { toast } from 'sonner';
 
 import {
-  clearLibrarySource,
   jellyfinLogin,
   navidromeLogin,
   reconcileCache,
+  removeLibrarySource,
   selectFolderPath,
   setLibrarySource,
   triggerScan,
@@ -140,21 +140,21 @@ export const useRescan = () => {
   });
 };
 
-/** Disconnect from whatever source is currently configured. */
-export const useDisconnectSource = () => {
+/** Remove one configured source and its songs without touching the others. */
+export const useRemoveSource = () => {
   const queryClient = useQueryClient();
   const invalidateLibrary = useInvalidateLibrary();
   const resetNavigation = useResetLibraryNavigation();
 
   return useMutation({
-    mutationFn: clearLibrarySource,
+    mutationFn: removeLibrarySource,
     onSuccess: (config) => {
       queryClient.setQueryData(CONFIG, config);
       resetNavigation();
       invalidateLibrary();
     },
     onError: (error: Error) => {
-      toast.error(t('sources.useSourceMutations.couldNotClearSource', { value1: error.message }));
+      toast.error(t('sources.useSourceMutations.couldNotRemoveSource', { value1: error.message }));
     },
   });
 };

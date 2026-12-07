@@ -11,10 +11,10 @@ use std::io::Read;
 use std::path::PathBuf;
 
 use crate::cache::CacheDir;
-use crate::config::{AppConfig, LibrarySource};
+use crate::config::{AppConfig, LibrarySource, LibrarySourceEntry};
 use crate::error::NightingaleError;
 use crate::library_db;
-use crate::song::Song;
+use crate::song::{Song, SongOrigin};
 
 pub(crate) mod folder;
 pub(crate) mod jellyfin;
@@ -63,6 +63,9 @@ pub struct StreamResponse {
 }
 
 pub trait MediaSource: Send + Sync {
+    /// Stable identity of the configured entry, not the provider instance.
+    fn id(&self) -> &str;
+
     fn kind(&self) -> SourceKind;
 
     /// Human-readable label that ends up in `library_meta.folder` and the UI.
@@ -115,6 +118,7 @@ pub(crate) fn apply_refreshed_metadata(song: &mut Song, refreshed: Song) {
     song.duration_secs = refreshed.duration_secs;
     song.album_art_path = refreshed.album_art_path;
     song.is_video = refreshed.is_video;
+    song.source_id = refreshed.source_id;
     song.origin = refreshed.origin;
 }
 
@@ -139,7 +143,9 @@ pub(crate) fn flush_batch(batch: &mut Vec<Song>, generation: u64) {
     batch.clear();
 }
 
-/// Resolve the configured library source, if any.
+/// Resolve the first configured library source. Kept for operations that run
+/// before a song is known (bootstrap, health checks). Song-scoped work uses
+/// [`source_for_song`].
 pub fn active_source() -> Result<Option<Box<dyn MediaSource>>, NightingaleError> {
     active_source_from_config(&AppConfig::load())
 }
@@ -147,25 +153,135 @@ pub fn active_source() -> Result<Option<Box<dyn MediaSource>>, NightingaleError>
 pub(crate) fn active_source_from_config(
     config: &AppConfig,
 ) -> Result<Option<Box<dyn MediaSource>>, NightingaleError> {
-    let Some(src) = config.library_source.as_ref() else {
-        return Ok(None);
-    };
-    match src {
-        LibrarySource::Folder { path } => Ok(Some(Box::new(FolderSource::new(path.clone())))),
+    config
+        .library_sources
+        .first()
+        .map(source_from_entry)
+        .transpose()
+}
+
+pub(crate) fn source_from_entry(
+    entry: &LibrarySourceEntry,
+) -> Result<Box<dyn MediaSource>, NightingaleError> {
+    let source = &entry.source;
+    match source {
+        LibrarySource::Folder { path } => {
+            Ok(Box::new(FolderSource::new(entry.id.clone(), path.clone())))
+        }
         LibrarySource::Jellyfin { .. } => {
-            let auth = JellyfinAuth::from_source(src)
+            let auth = JellyfinAuth::from_source(source)
                 .ok_or_else(|| NightingaleError::Other("invalid jellyfin source".into()))?;
-            Ok(Some(Box::new(JellyfinSource::new(auth))))
+            Ok(Box::new(JellyfinSource::new(entry.id.clone(), auth)))
         }
         LibrarySource::Navidrome { .. } => {
-            let auth = NavidromeAuth::from_source(src)
+            let auth = NavidromeAuth::from_source(source)
                 .ok_or_else(|| NightingaleError::Other("invalid navidrome source".into()))?;
-            Ok(Some(Box::new(NavidromeSource::new(auth))))
+            Ok(Box::new(NavidromeSource::new(entry.id.clone(), auth)))
         }
         LibrarySource::Plex { .. } => {
-            let auth = PlexAuth::from_source(src)
+            let auth = PlexAuth::from_source(source)
                 .ok_or_else(|| NightingaleError::Other("invalid plex source".into()))?;
-            Ok(Some(Box::new(PlexSource::new(auth))))
+            Ok(Box::new(PlexSource::new(entry.id.clone(), auth)))
         }
     }
+}
+
+pub(crate) fn source_for_song_from_config(
+    song: &Song,
+    config: &AppConfig,
+) -> Result<Box<dyn MediaSource>, NightingaleError> {
+    if let Some(source_id) = song.source_id.as_deref()
+        && let Some(entry) = config.source_by_id(source_id)
+    {
+        return source_from_entry(entry);
+    }
+
+    if let [entry] = config.library_sources.as_slice() {
+        return source_from_entry(entry);
+    }
+
+    let origin_kind = match song.origin {
+        SongOrigin::LocalFile => "folder",
+        SongOrigin::Jellyfin { .. } => "jellyfin",
+        SongOrigin::Navidrome { .. } => "navidrome",
+        SongOrigin::Plex { .. } => "plex",
+    };
+    let mut matching = config
+        .library_sources
+        .iter()
+        .filter(|entry| entry.source.kind() == origin_kind);
+    if let Some(entry) = matching.next()
+        && matching.next().is_none()
+    {
+        return source_from_entry(entry);
+    }
+
+    if matches!(song.origin, SongOrigin::LocalFile)
+        && let Some(entry) = config.library_sources.iter().find(|entry| {
+            matches!(
+                &entry.source,
+                LibrarySource::Folder { path } if song.path.starts_with(path)
+            )
+        })
+    {
+        return source_from_entry(entry);
+    }
+
+    Err(NightingaleError::Other(format!(
+        "no configured source owns song {}",
+        song.path.display()
+    )))
+}
+
+pub(crate) fn source_for_song(song: &Song) -> Result<Box<dyn MediaSource>, NightingaleError> {
+    source_for_song_from_config(song, &AppConfig::load())
+}
+
+/// Remote originals live under a per-source directory so the same audio in two
+/// libraries remains two rows with distinct `path` values even after the
+/// analyzer rekeys both rows to the same content hash.
+pub(crate) fn remote_media_path(
+    cache: &CacheDir,
+    source_id: &str,
+    file_hash: &str,
+    container: Option<&str>,
+) -> PathBuf {
+    let extension = container
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && value.chars().all(|ch| ch.is_ascii_alphanumeric()))
+        .unwrap_or("bin");
+    let directory = cache.path.join("sources").join(source_id);
+    let _ = std::fs::create_dir_all(&directory);
+    directory.join(format!("{file_hash}.{extension}"))
+}
+
+/// Pre-multisource cache location, kept readable so upgrades don't redownload
+/// every remote song.
+pub(crate) fn legacy_remote_media_path(
+    cache: &CacheDir,
+    file_hash: &str,
+    container: Option<&str>,
+) -> PathBuf {
+    let extension = container
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && value.chars().all(|ch| ch.is_ascii_alphanumeric()))
+        .unwrap_or("bin");
+    cache
+        .path
+        .join("sources")
+        .join(format!("{file_hash}.{extension}"))
+}
+
+pub(crate) fn existing_remote_media_path(
+    cache: &CacheDir,
+    source_id: &str,
+    file_hash: &str,
+    container: Option<&str>,
+) -> Option<PathBuf> {
+    let path = remote_media_path(cache, source_id, file_hash, container);
+    if path.is_file() {
+        return Some(path);
+    }
+    let legacy = legacy_remote_media_path(cache, file_hash, container);
+    legacy.is_file().then_some(legacy)
 }

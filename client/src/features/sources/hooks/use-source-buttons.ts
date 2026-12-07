@@ -52,15 +52,15 @@ export const useSourceButtons = (): SourceButton[] => {
   const { setMode } = useDialog();
   useTranslation();
   const {
-    selectFolder,
     rescan,
     rescanDisabled,
     isPending,
     hasSource,
     libraryPinned,
-    jellyfinSource,
-    navidromeSource,
-    plexSource,
+    folderEntry,
+    jellyfinEntry,
+    navidromeEntry,
+    plexEntry,
     jellyfinHealth,
     navidromeHealth,
     plexHealth,
@@ -68,19 +68,25 @@ export const useSourceButtons = (): SourceButton[] => {
 
   const jellyfin = remoteBadge({
     label: 'Jellyfin',
-    baseUrl: jellyfinSource?.base_url,
+    baseUrl: jellyfinEntry?.source.base_url,
     health: jellyfinHealth,
   });
   const navidrome = remoteBadge({
     label: 'Navidrome',
-    baseUrl: navidromeSource?.base_url,
+    baseUrl: navidromeEntry?.source.base_url,
     health: navidromeHealth,
   });
   const plex = remoteBadge({
     label: 'Plex',
-    baseUrl: plexSource?.base_url,
+    baseUrl: plexEntry?.source.base_url,
     health: plexHealth,
   });
+  const folder: { tooltip: string; badge?: BadgeTone } = folderEntry
+    ? {
+        tooltip: t('sources.buttons.folderConnected', { path: folderEntry.label }),
+        badge: 'ok' as const,
+      }
+    : { tooltip: t('sources.buttons.selectFolder') };
 
   const buttons: SourceButton[] = libraryPinned
     ? []
@@ -116,9 +122,10 @@ export const useSourceButtons = (): SourceButton[] => {
           key: 'folder',
           icon: FolderIcon,
           label: t('sources.buttons.selectFolder'),
-          tooltip: t('sources.buttons.selectFolder'),
-          handler: hasSource ? () => setMode('folder-source-confirm') : selectFolder,
+          tooltip: folder.tooltip,
+          handler: () => setMode('folder-connect'),
           disabled: isPending,
+          badge: folder.badge,
         },
       ];
 

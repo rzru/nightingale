@@ -412,6 +412,8 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             #[serde(rename_all = "camelCase")]
             struct Args {
                 file_hash: String,
+                #[serde(default)]
+                source_id: Option<String>,
                 tempo: f64,
                 key_offset: i32,
                 #[serde(default)]
@@ -422,6 +424,7 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 .playback_queue
                 .add(
                     &args.file_hash,
+                    args.source_id.as_deref(),
                     args.tempo,
                     args.key_offset,
                     args.add_to_front,
@@ -575,18 +578,21 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 source: LibrarySource,
             }
             let args: Args = deserialize(payload)?;
-            let mut config = AppConfig::load();
-            config.library_source = Some(args.source);
-            config.last_folder = None;
-            config.save();
-            app_core::start_scan();
+            let config = app_core::set_library_source(args.source).map_err(ApiError::internal)?;
+            Ok(serde_json::to_value(config).map_err(serde_err)?)
+        }
+        "remove_library_source" => {
+            #[derive(Deserialize)]
+            struct Args {
+                id: String,
+            }
+            let args: Args = deserialize(payload)?;
+            let config =
+                app_core::remove_library_source(&args.id).map_err(ApiError::bad_request)?;
             Ok(serde_json::to_value(config).map_err(serde_err)?)
         }
         "clear_library_source" => {
-            let mut config = AppConfig::load();
-            config.library_source = None;
-            config.last_folder = None;
-            config.save();
+            let config = app_core::clear_library_sources().map_err(ApiError::internal)?;
             Ok(serde_json::to_value(config).map_err(serde_err)?)
         }
         "jellyfin_login" => {
@@ -938,7 +944,7 @@ fn save_config_cmd(events: EventEmitter, payload: Value) -> CmdResult {
     events.0.set_monitor_gain(config.mic_monitor_gain());
     if config.auto_analyze() && !was_auto_analyze {
         let _ = app_core::enqueue(SongTarget::Filter {
-            filters: app_core::LibraryMenuFilters::default(),
+            filters: Box::new(app_core::LibraryMenuFilters::default()),
         });
     }
     serde_json::to_value(config).map_err(serde_err)

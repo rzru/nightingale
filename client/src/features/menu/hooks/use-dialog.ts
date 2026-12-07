@@ -13,7 +13,7 @@ export type DialogMode =
   | 'update'
   | 'donate'
   | 'clear-playback-queue'
-  | 'folder-source-confirm'
+  | 'folder-connect'
   | 'jellyfin-connect'
   | 'navidrome-connect'
   | 'plex-connect'

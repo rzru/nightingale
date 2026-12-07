@@ -6,6 +6,7 @@ use diesel::dsl::{case_when, exists};
 use diesel::prelude::*;
 use diesel::sqlite::Sqlite;
 
+use crate::config::{AppConfig, LibrarySource};
 use crate::error::NightingaleError;
 use crate::library_menu::{LibraryMenuItem, LibraryMenuItems};
 use crate::library_model::{
@@ -37,11 +38,21 @@ enum ExtraFilter {
 
 pub(crate) fn load_meta_sql() -> Result<SongsMeta, NightingaleError> {
     with_conn(|conn| {
-        let (folder, scan_count) = library_meta::table
+        let (folder, scan_count, scan_source_id) = library_meta::table
             .find(1_i64)
-            .select((library_meta::folder, library_meta::scan_count))
-            .first::<(String, i64)>(conn)?;
-        let processed = songs::table.count().get_result::<i64>(conn)?;
+            .select((
+                library_meta::folder,
+                library_meta::scan_count,
+                library_meta::scan_source_id,
+            ))
+            .first::<(String, i64, Option<String>)>(conn)?;
+        let processed = match scan_source_id.as_deref() {
+            Some(source_id) => songs::table
+                .filter(songs::source_id.eq(source_id))
+                .count()
+                .get_result::<i64>(conn)?,
+            None => songs::table.count().get_result::<i64>(conn)?,
+        };
         let songs_count = songs::table
             .filter(songs::is_video.eq(false))
             .count()
@@ -174,6 +185,13 @@ fn filtered_songs(
     if let Some(folder) = filters.folder.as_deref().filter(|value| !value.is_empty()) {
         query = query.filter(instr(songs::path, folder.to_string()).eq(1));
     }
+    if let Some(source_id) = filters
+        .source_id
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        query = query.filter(songs::source_id.eq(source_id.to_string()));
+    }
     if let Some(genre) = filters.genre.as_deref().filter(|value| !value.is_empty()) {
         if genre == UNKNOWN_GENRE {
             query = query.filter(songs::genre.is_null());
@@ -266,6 +284,7 @@ fn order_by_sort(mut query: SongQuery, sorts: &[SongSort]) -> SongQuery {
             SongSortColumn::Title => order!(NoCase::new(songs::title)),
             SongSortColumn::Artist => order!(NoCase::new(songs::artist)),
             SongSortColumn::Album => order!(NoCase::new(songs::album)),
+            SongSortColumn::Source => order!(songs::source_id),
             SongSortColumn::Duration => {
                 order!(CastInteger::new(CastOpen::new(songs::duration_secs)))
             }
@@ -551,6 +570,15 @@ fn folder_prefixes<'a>(path: &'a str, root: &str) -> Vec<(&'a str, &'a str)> {
 }
 
 pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, NightingaleError> {
+    let folder_roots: Vec<String> = AppConfig::load()
+        .library_sources
+        .into_iter()
+        .filter_map(|entry| match entry.source {
+            LibrarySource::Folder { path } => Some(path.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+
     with_conn(|conn| {
         let song_rows = songs::table
             .left_join(analysis_queue::table.on(analysis_queue::file_hash.eq(songs::file_hash)))
@@ -578,13 +606,12 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, Nightingale
         let queue_statuses = analysis_queue::table
             .select(analysis_queue::status)
             .load::<String>(conn)?;
-        let root = library_meta::table
+        let fallback_root = library_meta::table
             .find(1_i64)
             .select(library_meta::folder)
             .first::<String>(conn)
             .optional()?
             .unwrap_or_default();
-
         let mut all = MenuCounts::default();
         let mut videos = MenuCounts::default();
         let mut usdx = MenuCounts::default();
@@ -611,8 +638,14 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, Nightingale
                 .entry(genre_key)
                 .or_default()
                 .add(analyzed, status.as_deref());
+            let root = folder_roots
+                .iter()
+                .filter(|root| path.starts_with(root.as_str()))
+                .max_by_key(|root| root.len())
+                .map(String::as_str)
+                .unwrap_or(&fallback_root);
             let mut folder_key = Vec::new();
-            for (depth, (prefix, name)) in folder_prefixes(&path, &root).into_iter().enumerate() {
+            for (depth, (prefix, name)) in folder_prefixes(&path, root).into_iter().enumerate() {
                 folder_key.push((name.to_lowercase(), name.to_string()));
                 folder_counts
                     .entry(folder_key.clone())

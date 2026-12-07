@@ -1,3 +1,5 @@
+import type { NavAction } from '@/app/providers/nav-input-context';
+
 export const SIDEBAR_SUB_SELECTOR = '[data-sidebar-sub-index]';
 export const SIDEBAR_NAV_SELECTOR = '[data-sidebar-nav-index]';
 export const ACTIONS_SELECTOR = '[data-actions-index]';
@@ -157,4 +159,24 @@ export function getSongGridTarget(
   return direction === 'left' || direction === 'right'
     ? horizontalGridTarget(positions, current, currentIndex, direction)
     : verticalGridTarget(positions, current, direction);
+}
+
+export function isInsideMenuOrListbox(el: Element | null): boolean {
+  return el?.closest('[role="menu"], [role="listbox"]') !== null;
+}
+
+export function dispatchMenuKeyFromNav(focused: HTMLElement, action: NavAction): void {
+  let key: string | null = null;
+  if (action.up) {
+    key = 'ArrowUp';
+  } else if (action.down) {
+    key = 'ArrowDown';
+  } else if (action.confirm) {
+    key = 'Enter';
+  } else if (action.back) {
+    key = 'Escape';
+  }
+  if (key !== null) {
+    focused.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  }
 }

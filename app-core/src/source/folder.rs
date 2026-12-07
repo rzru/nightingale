@@ -28,16 +28,21 @@ enum MediaKind {
 }
 
 pub(crate) struct FolderSource {
+    id: String,
     root: PathBuf,
 }
 
 impl FolderSource {
-    pub(crate) fn new(root: PathBuf) -> Self {
-        Self { root }
+    pub(crate) fn new(id: String, root: PathBuf) -> Self {
+        Self { id, root }
     }
 }
 
 impl MediaSource for FolderSource {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
     fn kind(&self) -> SourceKind {
         SourceKind::Folder
     }
@@ -57,11 +62,11 @@ impl MediaSource for FolderSource {
             .iter()
             .map(|(p, _)| p.to_string_lossy().into_owned())
             .collect();
-        let _ = library_db::delete_songs_not_in_paths(&paths);
-        let _ = library_db::update_library_meta(&folder_label, media_files.len());
+        let _ = library_db::delete_songs_not_in_paths(&self.id, &paths);
+        let _ = library_db::update_source_scan_meta(&self.id, &folder_label, media_files.len());
 
         let already_processed: HashSet<String> =
-            library_db::load_song_path_strings().unwrap_or_default();
+            library_db::load_song_path_strings(&self.id).unwrap_or_default();
 
         let pending: Vec<_> = media_files
             .into_iter()
@@ -82,7 +87,10 @@ impl MediaSource for FolderSource {
                 MediaKind::Nge => build_nge_song(path, ctx.cache),
             };
             match result {
-                Ok(song) => batch.push(song),
+                Ok(mut song) => {
+                    song.source_id = Some(self.id.clone());
+                    batch.push(song);
+                }
                 Err(e) => {
                     warn!("Failed to process {}: {e}", path.display());
                 }
@@ -95,7 +103,7 @@ impl MediaSource for FolderSource {
         flush_batch(&mut batch, generation);
 
         if library_db::scan_generation_is_current(generation) {
-            sync_folder_playlists(&self.root);
+            sync_folder_playlists(&self.id, &self.root);
         }
         Ok(())
     }
@@ -139,8 +147,8 @@ fn classify_media_file(path: &Path) -> Option<MediaKind> {
     }
 }
 
-fn sync_folder_playlists(root: &Path) {
-    let song_paths = library_db::load_song_path_strings().unwrap_or_default();
+fn sync_folder_playlists(source_id: &str, root: &Path) {
+    let song_paths = library_db::load_song_path_strings(source_id).unwrap_or_default();
     let canonical_song_paths: HashMap<PathBuf, String> = song_paths
         .into_iter()
         .filter_map(|stored| {
@@ -187,7 +195,7 @@ fn sync_folder_playlists(root: &Path) {
     }
 
     if let Err(error) =
-        library_db::replace_all_playlists(&playlists, PlaylistSongKeyKind::LocalPath)
+        library_db::replace_all_playlists(source_id, &playlists, PlaylistSongKeyKind::LocalPath)
     {
         warn!("Failed to sync folder playlists: {error}");
     }

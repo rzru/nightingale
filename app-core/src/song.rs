@@ -94,6 +94,10 @@ impl SongOrigin {
 pub struct Song {
     pub path: PathBuf,
     pub file_hash: String,
+    /// Configured source entry this row came from. Older libraries have
+    /// `None`; startup backfills it from the migrated single-source config.
+    #[serde(default)]
+    pub source_id: Option<String>,
     pub title: String,
     pub artist: String,
     pub album: String,
@@ -300,6 +304,7 @@ pub(crate) fn build_song(
     Ok(Song {
         path: path.to_path_buf(),
         file_hash,
+        source_id: None,
         title,
         artist,
         album,
@@ -413,6 +418,7 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Nigh
     Ok(Song {
         path: path.to_path_buf(),
         file_hash: compute_file_hash(path)?,
+        source_id: None,
         title: meta.title,
         artist: meta.artist,
         album: meta.album,

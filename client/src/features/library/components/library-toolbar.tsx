@@ -20,6 +20,7 @@ import { SidebarTrigger } from '@/shared/components/ui/sidebar';
 import { cn } from '@/shared/utils/cn';
 
 import { BulkActionsMenu } from './bulk-actions-menu';
+import { SourceFilter } from './source-filter';
 
 const DEBOUNCE_MS = 500;
 export type SongListView = 'table' | 'grid';
@@ -55,7 +56,7 @@ export const LibraryToolbar = ({
   };
 
   return (
-    <div className="grid w-full grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
+    <div className="grid w-full grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto]">
       <div className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-3 2xl:col-span-1">
         <SidebarTrigger variant="outline" size="icon" className="shrink-0 md:hidden" />
         <Input
@@ -66,6 +67,7 @@ export const LibraryToolbar = ({
           aria-label={t('library.libraryToolbar.searchSongs')}
         />
       </div>
+      <SourceFilter focused={isActionFocused(4)} />
       <Select
         value={status ?? 'all'}
         onValueChange={(value) =>

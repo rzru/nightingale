@@ -58,7 +58,13 @@ export function useAddPlaybackQueueEntry() {
 
   return useMutation({
     mutationFn: ({ song, tempo, keyOffset, position }: AddPlaybackQueueEntryInput) =>
-      addPlaybackQueueEntry(song.file_hash, tempo, keyOffset, position === 'top'),
+      addPlaybackQueueEntry({
+        fileHash: song.file_hash,
+        sourceId: song.source_id,
+        tempo,
+        keyOffset,
+        addToFront: position === 'top',
+      }),
     onSuccess: (entries) => queryClient.setQueryData(PLAYBACK_QUEUE, entries),
     onError: (error: Error) =>
       toast.error(

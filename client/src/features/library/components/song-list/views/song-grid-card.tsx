@@ -8,6 +8,7 @@ import { formatSeconds } from '@/shared/utils/format-duration';
 import { AlbumArt } from '../../song/album-art';
 import { LanguageBadge, NgeBadge } from '../../song/language-badge';
 import { SongQuickActions } from '../../song/song-quick-actions';
+import { SourceLabel } from '../../song/source-label';
 import { StatusBadge } from '../../song/status-badge';
 import type { SongItemProps, SongListActions } from '../types';
 
@@ -59,8 +60,13 @@ export const SongGridCard = memo(
               <SongQuickActions song={song} queueStatus={queueStatus} {...actions} />
             </div>
           </div>
-          <p className="mt-1 truncate text-xs text-muted-foreground">{song.artist || '—'}</p>
-          <p className="truncate text-xs text-muted-foreground">{song.album || '—'}</p>
+          <p className="mt-1 truncate text-xs font-medium text-foreground/90">
+            {song.artist || '—'}
+          </p>
+          <p className="truncate text-[0.68rem] italic text-muted-foreground">
+            {song.album || '—'}
+          </p>
+          <SourceLabel song={song} className="mt-1.5 text-[0.65rem] text-muted-foreground" />
           {bestScore === undefined ? null : <Stars score={bestScore} size="sm" className="mt-1" />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
             <span className="text-xs tabular-nums text-muted-foreground">

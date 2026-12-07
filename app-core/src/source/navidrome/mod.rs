@@ -33,7 +33,7 @@ use crate::song::{Song, SongOrigin};
 
 use super::{
     MediaSource, SCAN_BATCH_SIZE, ScanContext, SourceKind, apply_refreshed_metadata, flush_batch,
-    retained_cover,
+    remote_media_path, retained_cover,
 };
 
 pub(crate) mod client;
@@ -73,7 +73,9 @@ impl NavidromeAuth {
     }
 
     pub fn from_config(cfg: &AppConfig) -> Option<Self> {
-        cfg.library_source.as_ref().and_then(Self::from_source)
+        cfg.library_sources
+            .iter()
+            .find_map(|entry| Self::from_source(&entry.source))
     }
 
     fn creds(&self) -> AuthCreds {
@@ -92,13 +94,15 @@ impl NavidromeAuth {
 }
 
 pub struct NavidromeSource {
+    id: String,
     client: SubsonicClient,
     download_client: SubsonicClient,
 }
 
 impl NavidromeSource {
-    pub fn new(auth: NavidromeAuth) -> Self {
+    pub fn new(id: String, auth: NavidromeAuth) -> Self {
         Self {
+            id,
             client: auth.client(),
             download_client: auth.download_client(),
         }
@@ -178,7 +182,7 @@ impl NavidromeSource {
         }
         let item_id = item.id.clone();
 
-        let stable_id = format!("navidrome:{item_id}");
+        let stable_id = format!("navidrome:{}:{item_id}", self.id);
         let file_hash = blake3::hash(stable_id.as_bytes()).to_hex()[..32].to_string();
 
         let title = pick_string(item.title.as_deref(), "Unknown");
@@ -194,7 +198,7 @@ impl NavidromeSource {
         let duration_secs = item.duration.map(|d| d as f64).unwrap_or(0.0);
 
         let container = item.suffix.clone().filter(|s| !s.is_empty());
-        let placeholder_path = source_cache_path(cache, &file_hash, container.as_deref());
+        let placeholder_path = remote_media_path(cache, &self.id, &file_hash, container.as_deref());
 
         let cover_tag = item.cover_art.clone().filter(|s| !s.is_empty());
         let album_art_path = retained_cover.or_else(|| {
@@ -206,6 +210,7 @@ impl NavidromeSource {
         Some(Song {
             path: placeholder_path,
             file_hash,
+            source_id: Some(self.id.clone()),
             title,
             artist,
             album,
@@ -261,10 +266,15 @@ impl NavidromeSource {
             ));
         };
 
-        let dest = source_cache_path(cache, &song.file_hash, container.as_deref());
-        if dest.is_file() {
+        if let Some(dest) = super::existing_remote_media_path(
+            cache,
+            &self.id,
+            &song.file_hash,
+            container.as_deref(),
+        ) {
             return Ok(dest);
         }
+        let dest = remote_media_path(cache, &self.id, &song.file_hash, container.as_deref());
 
         info!("[navidrome] Downloading source for {item_id}");
         let dest = self.download_client.download_to_file(
@@ -279,6 +289,10 @@ impl NavidromeSource {
 }
 
 impl MediaSource for NavidromeSource {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
     fn kind(&self) -> SourceKind {
         SourceKind::Navidrome
     }
@@ -290,9 +304,9 @@ impl MediaSource for NavidromeSource {
     fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError> {
         let folder_label = self.label();
         let known: HashSet<String> =
-            library_db::remote::load_remote_item_ids(ORIGIN_KIND).unwrap_or_default();
+            library_db::remote::load_remote_item_ids(&self.id, ORIGIN_KIND).unwrap_or_default();
         let known_covers =
-            library_db::remote::load_remote_cover_tags(ORIGIN_KIND).unwrap_or_default();
+            library_db::remote::load_remote_cover_tags(&self.id, ORIGIN_KIND).unwrap_or_default();
 
         let mut seen_ids: Vec<String> = Vec::new();
         let mut batch: Vec<Song> = Vec::new();
@@ -318,7 +332,8 @@ impl MediaSource for NavidromeSource {
             let page_song_count: usize = albums.iter().map(|a| a.song_count as usize).sum();
             if page_song_count > 0 {
                 song_count_target += page_song_count;
-                let _ = library_db::update_library_meta(&folder_label, song_count_target);
+                let _ =
+                    library_db::update_source_scan_meta(&self.id, &folder_label, song_count_target);
             }
 
             for album_summary in &albums {
@@ -350,6 +365,7 @@ impl MediaSource for NavidromeSource {
                         let cached_tag = known_covers.get(&item.id).cloned().flatten();
                         if upstream_tag != cached_tag {
                             let _ = library_db::remote::refresh_remote_cover_for_item(
+                                &self.id,
                                 ORIGIN_KIND,
                                 &item.id,
                                 |_| {
@@ -384,12 +400,17 @@ impl MediaSource for NavidromeSource {
 
         info!("[navidrome] Sync done — saw {} songs", seen_ids.len());
 
-        let _ = library_db::update_library_meta(&folder_label, seen_ids.len());
-        let _ = library_db::remote::delete_remote_songs_not_in_item_ids(ORIGIN_KIND, &seen_ids);
+        let _ = library_db::update_source_scan_meta(&self.id, &folder_label, seen_ids.len());
+        let _ = library_db::remote::delete_remote_songs_not_in_item_ids(
+            &self.id,
+            ORIGIN_KIND,
+            &seen_ids,
+        );
 
         match self.fetch_playlists() {
             Ok(playlists) => {
                 if let Err(error) = library_db::replace_all_playlists(
+                    &self.id,
                     &playlists,
                     PlaylistSongKeyKind::RemoteItemId {
                         origin_kind: ORIGIN_KIND,
@@ -471,17 +492,6 @@ fn pick_artist_or_album(value: Option<&str>, fallback: &str) -> String {
 
 fn is_unknown_placeholder(value: &str) -> bool {
     matches!(value, "[Unknown Artist]" | "[Unknown Album]")
-}
-
-pub(crate) fn source_cache_path(
-    cache: &CacheDir,
-    file_hash: &str,
-    container: Option<&str>,
-) -> PathBuf {
-    let dir = cache.path.join("sources");
-    let _ = std::fs::create_dir_all(&dir);
-    let ext = container.unwrap_or("bin");
-    dir.join(format!("{file_hash}.{ext}"))
 }
 
 // ─── Authentication ──────────────────────────────────────────────────

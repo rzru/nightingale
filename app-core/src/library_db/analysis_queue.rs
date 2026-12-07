@@ -135,3 +135,13 @@ pub(crate) fn analysis_queue_save_rows(rows: &[AnalysisQueueRow]) -> Result<(), 
         })
     })
 }
+
+pub(crate) fn analysis_queue_prune_orphans() -> Result<(), NightingaleError> {
+    with_conn_mut(|conn| {
+        diesel::sql_query(
+            "DELETE FROM analysis_queue WHERE file_hash NOT IN (SELECT file_hash FROM songs)",
+        )
+        .execute(conn)?;
+        Ok(())
+    })
+}

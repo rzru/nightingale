@@ -340,6 +340,7 @@ export const MainNavigation = ({
         ...libraryFilterFromMenuSelection(section, item),
         status: current.status,
         transcript_source: current.transcript_source,
+        source_id: current.source_id,
       }));
       if (isMobile) {
         setOpen(false);

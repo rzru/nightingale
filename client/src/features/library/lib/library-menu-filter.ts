@@ -20,6 +20,7 @@ export const EMPTY_LIBRARY_FILTER: LibraryMenuFilters = {
   transcript_source: null,
   search: null,
   folder: null,
+  source_id: null,
 };
 
 const HOT_FILTERS: Record<string, LibraryMenuFilters> = {
@@ -66,7 +67,8 @@ export function libraryFiltersEqual(a: LibraryMenuFilters, b: LibraryMenuFilters
     a.genre === b.genre &&
     a.playlist === b.playlist &&
     a.folder === b.folder &&
-    a.query === b.query
+    a.query === b.query &&
+    a.source_id === b.source_id
   );
 }
 

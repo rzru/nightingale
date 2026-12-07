@@ -21,7 +21,7 @@ use super::schema::songs;
 use super::songs::{append_songs, update_library_meta};
 use super::sql_functions::json_extract_text;
 
-const SCHEMA_VERSION: i32 = 3;
+const SCHEMA_VERSION: i32 = 4;
 
 static MIGRATING: AtomicBool = AtomicBool::new(false);
 static MIGRATION_TOTAL: AtomicUsize = AtomicUsize::new(0);
@@ -135,6 +135,17 @@ pub(super) fn run_migrations(conn: &mut SqliteConnection) -> Result<(), Nighting
         conn.batch_execute(
             "
             ALTER TABLE songs ADD COLUMN genre TEXT;
+        ",
+        )?;
+    }
+    if version < 4 {
+        conn.batch_execute(
+            "
+            ALTER TABLE songs ADD COLUMN source_id TEXT;
+            CREATE INDEX IF NOT EXISTS idx_songs_source ON songs(source_id);
+            ALTER TABLE playlists ADD COLUMN source_id TEXT NOT NULL DEFAULT '';
+            ALTER TABLE library_meta ADD COLUMN scan_source_id TEXT;
+            DELETE FROM playlists;
         ",
         )?;
     }

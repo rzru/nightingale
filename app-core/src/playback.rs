@@ -129,15 +129,18 @@ fn resolve_original_media(song: &Song, cache: &CacheDir) -> String {
     if matches!(song.origin, SongOrigin::LocalFile) {
         return song.path.to_string_lossy().into_owned();
     }
-    match crate::source::active_source() {
-        Ok(Some(source)) => match source.ensure_local_media(song, cache) {
+    match crate::source::source_for_song(song) {
+        Ok(source) => match source.ensure_local_media(song, cache) {
             Ok(path) => path.to_string_lossy().into_owned(),
             Err(e) => {
                 warn!("[playback] Failed to materialize original media: {e}");
                 song.path.to_string_lossy().into_owned()
             }
         },
-        _ => song.path.to_string_lossy().into_owned(),
+        Err(e) => {
+            warn!("[playback] Failed to resolve source: {e}");
+            song.path.to_string_lossy().into_owned()
+        }
     }
 }
 
@@ -343,8 +346,7 @@ pub fn ensure_playable_source_video(file_hash: &str) -> Result<Option<String>, N
     let materialised = if matches!(song.origin, SongOrigin::LocalFile) {
         None
     } else {
-        let source = crate::source::active_source()?
-            .ok_or_else(|| NightingaleError::Other("no active library source".into()))?;
+        let source = crate::source::source_for_song(&song)?;
         Some(source.ensure_local_media(&song, &cache)?)
     };
 

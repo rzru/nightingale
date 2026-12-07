@@ -1,28 +1,29 @@
 import type { UseMutationResult } from '@tanstack/react-query';
 import { CheckCircle2Icon, Loader2Icon, XCircleIcon } from 'lucide-react';
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { useDialog } from '@/features/menu/hooks/use-dialog';
-import { useDialogNav } from '@/features/menu/hooks/use-dialog-nav';
-import { SourceChangeWarning } from '@/features/sources/components/source-change-warning';
+import {
+  SourceDialogFooter,
+  SourceDisconnectWarning,
+  type SourceFooterAction,
+} from '@/features/sources/components/source-disconnect';
+import { useSourceDisconnect } from '@/features/sources/hooks/use-source-disconnect';
 import { t, type TranslationKey } from '@/i18n';
-import { Button } from '@/shared/components/ui/button';
 import { Checkbox } from '@/shared/components/ui/checkbox';
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/ui/dialog';
 import { Field, FieldGroup } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip';
-import { cn } from '@/shared/utils/cn';
+import { Separator } from '@/shared/components/ui/separator';
+import type { LibrarySourceEntry } from '@/types/LibrarySourceEntry';
 
 const normaliseUrl = (raw: string) => raw.trim().replace(/\/+$/, '');
 
@@ -33,6 +34,42 @@ type RemoteSourceForm = {
 };
 
 const EMPTY_FORM: RemoteSourceForm = { baseUrl: '', username: '', password: '' };
+
+const REMOTE_FIELDS = {
+  'jellyfin-connect': {
+    urlInputId: 'jelly-url',
+    urlPlaceholder: 'https://jellyfin.example.com',
+    usernameInputId: 'jelly-user',
+    passwordInputId: 'jelly-pass',
+  },
+  'navidrome-connect': {
+    urlInputId: 'navi-url',
+    urlPlaceholder: 'https://navidrome.example.com',
+    usernameInputId: 'navi-user',
+    passwordInputId: 'navi-pass',
+  },
+} as const;
+
+const formForSource = (entry: LibrarySourceEntry | null | undefined): RemoteSourceForm => {
+  if (entry?.source.kind === 'jellyfin') {
+    return {
+      baseUrl: entry.source.base_url,
+      username: entry.source.username,
+      password: '',
+    };
+  }
+  if (entry?.source.kind === 'navidrome') {
+    return {
+      baseUrl: entry.source.base_url,
+      username: entry.source.username,
+      password: entry.source.password,
+    };
+  }
+  return EMPTY_FORM;
+};
+
+const librariesForSource = (entry: LibrarySourceEntry | null | undefined): string[] =>
+  entry?.source.kind === 'jellyfin' ? entry.source.library_ids : [];
 
 type RemoteLoginResult = {
   server_name?: string | null;
@@ -52,11 +89,116 @@ const formReady = (form: RemoteSourceForm): boolean =>
 const selectionIsReady = (required: boolean, selectedIds: readonly string[]): boolean =>
   !required || selectedIds.length > 0;
 
-const focusRing = (focusedIndex: number, index: number): string =>
-  cn(
-    'focus-visible:ring-0 focus-visible:border-transparent',
-    focusedIndex === index && 'ring-2 ring-primary',
+type RemoteTestState = {
+  icon: ReactNode;
+  tooltip: string;
+};
+
+const remoteTestState = (
+  pending: boolean,
+  error: string | null,
+  success: boolean,
+  reachedHost: string | null | undefined,
+): RemoteTestState => {
+  if (pending) {
+    return {
+      icon: <Loader2Icon className="size-4 animate-spin" />,
+      tooltip: t('sources.connection.testing'),
+    };
+  }
+  if (error !== null) {
+    return {
+      icon: <XCircleIcon className="size-4 text-destructive" />,
+      tooltip: t('sources.connection.reachError', { error }),
+    };
+  }
+  if (success && typeof reachedHost === 'string' && reachedHost !== '') {
+    return {
+      icon: <CheckCircle2Icon className="size-4 text-chart-3" />,
+      tooltip: t('sources.connection.reached', { host: reachedHost }),
+    };
+  }
+  return { icon: null, tooltip: t('sources.connection.test') };
+};
+
+const RemoteCurrentSource = ({
+  currentSource,
+  confirming,
+}: {
+  currentSource: LibrarySourceEntry | null | undefined;
+  confirming: boolean;
+}) => {
+  if (!currentSource) {
+    return null;
+  }
+  return (
+    <>
+      <Separator />
+      <p className="text-xs text-muted-foreground">
+        {t('sources.current.connectedTo', { source: currentSource.label })}
+      </p>
+      {confirming && <SourceDisconnectWarning entry={currentSource} />}
+    </>
   );
+};
+
+type RemoteFooterActionsInput = {
+  currentSource: LibrarySourceEntry | null | undefined;
+  isBusy: boolean;
+  canSubmit: boolean;
+  canConnect: boolean;
+  testState: RemoteTestState;
+  onClose: () => void;
+  onTest: () => void;
+  onConnect: () => void;
+  onDisconnect: () => void;
+};
+
+const remoteFooterActions = ({
+  currentSource,
+  isBusy,
+  canSubmit,
+  canConnect,
+  testState,
+  onClose,
+  onTest,
+  onConnect,
+  onDisconnect,
+}: RemoteFooterActionsInput): SourceFooterAction[] => {
+  const actions: SourceFooterAction[] = [
+    {
+      key: 'cancel',
+      label: t('common.actions.cancel'),
+      onClick: onClose,
+      variant: 'outline',
+      disabled: isBusy,
+    },
+    {
+      key: 'test',
+      label: t('sources.connect.testConnection'),
+      onClick: onTest,
+      icon: testState.icon,
+      variant: 'outline',
+      disabled: !canSubmit || isBusy,
+    },
+    {
+      key: 'connect',
+      label: t('sources.connect.connect'),
+      onClick: onConnect,
+      disabled: !canConnect,
+    },
+  ];
+  if (currentSource) {
+    actions.push({
+      key: 'disconnect',
+      label: t('sources.disconnect.action'),
+      onClick: onDisconnect,
+      variant: 'destructive',
+      disabled: isBusy,
+    });
+  }
+  return actions;
+};
 
 const connectReady = (
   canSubmit: boolean,
@@ -105,46 +247,46 @@ const SelectionList = ({
 );
 
 type RemoteSourceConnectDialogProps<TLogin extends RemoteLoginResult> = {
-  mode: 'jellyfin-connect' | 'navidrome-connect';
-  title: string;
-  description: ReactNode;
-  urlInputId: string;
-  urlPlaceholder: string;
-  usernameInputId: string;
-  passwordInputId: string;
-  loginMutation: UseMutationResult<TLogin, Error, RemoteSourceForm>;
-  connectMutation: UseMutationResult<{ login: TLogin }, Error, ConnectVariables>;
-  /**
-   * Optional post-test selection step. When the test succeeds and this yields
-   * items, the dialog shows a checkbox list and only enables Connect once at
-   * least one item is picked. The chosen ids are forwarded to `useConnect`.
-   */
-  selection?: {
-    label: TranslationKey;
-    emptyMessage: TranslationKey;
-    getItems: (login: TLogin) => SelectableItem[];
+  config: {
+    mode: 'jellyfin-connect' | 'navidrome-connect';
+    title: string;
+    description: ReactNode;
+    loginMutation: UseMutationResult<TLogin, Error, RemoteSourceForm>;
+    connectMutation: UseMutationResult<{ login: TLogin }, Error, ConnectVariables>;
+    currentSource?: LibrarySourceEntry | null;
+    /**
+     * Optional post-test selection step. When the test succeeds and this yields
+     * items, the dialog shows a checkbox list and only enables Connect once at
+     * least one item is picked. The chosen ids are forwarded to `useConnect`.
+     */
+    selection?: {
+      label: TranslationKey;
+      emptyMessage: TranslationKey;
+      getItems: (login: TLogin) => SelectableItem[];
+    };
   };
 };
 
 export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
-  mode: dialogMode,
-  title,
-  description,
-  urlInputId,
-  urlPlaceholder,
-  usernameInputId,
-  passwordInputId,
-  loginMutation: testMutation,
-  connectMutation,
-  selection,
+  config,
 }: RemoteSourceConnectDialogProps<TLogin>) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const {
+    mode: dialogMode,
+    title,
+    description,
+    loginMutation: testMutation,
+    connectMutation,
+    currentSource,
+    selection,
+  } = config;
+  const fields = REMOTE_FIELDS[dialogMode];
   const { mode, close } = useDialog();
   const open = mode === dialogMode;
 
-  const [form, setForm] = useState<RemoteSourceForm>(EMPTY_FORM);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [form, setForm] = useState<RemoteSourceForm>(() => formForSource(currentSource));
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => librariesForSource(currentSource));
   const resetTest = testMutation.reset;
+  const disconnect = useSourceDisconnect(currentSource, close);
 
   // Editing any field resets the test pill back to idle so the user doesn't
   // get a stale green check on credentials that no longer match what they
@@ -164,13 +306,6 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
   // that exposes no libraries (or a failed listing) falls back to importing
   // everything.
   const selectionRequired = Boolean(selection) && selectableItems.length > 0;
-
-  const { focusedIndex } = useDialogNav({
-    open,
-    itemCount: 3,
-    onBack: close,
-    containerRef,
-  });
 
   const canSubmit = formReady(form);
 
@@ -225,30 +360,24 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
 
   const reachedHost = reachedHostName(testMutation.data);
 
-  const testState: {
-    icon: ReactNode;
-    tooltip: string;
-  } = (() => {
-    if (testMutation.isPending) {
-      return {
-        icon: <Loader2Icon className="size-4 animate-spin" />,
-        tooltip: t('sources.connection.testing'),
-      };
-    }
-    if (testMutation.isError) {
-      return {
-        icon: <XCircleIcon className="size-4 text-destructive" />,
-        tooltip: t('sources.connection.reachError', { error: testMutation.error.message }),
-      };
-    }
-    if (testMutation.isSuccess && typeof reachedHost === 'string' && reachedHost !== '') {
-      return {
-        icon: <CheckCircle2Icon className="size-4 text-chart-3" />,
-        tooltip: t('sources.connection.reached', { host: reachedHost }),
-      };
-    }
-    return { icon: null, tooltip: t('sources.connection.test') };
-  })();
+  const testState = remoteTestState(
+    testMutation.isPending,
+    testMutation.isError ? testMutation.error.message : null,
+    testMutation.isSuccess,
+    reachedHost,
+  );
+
+  const footerActions = remoteFooterActions({
+    currentSource,
+    isBusy,
+    canSubmit,
+    canConnect,
+    testState,
+    onClose: close,
+    onTest: handleTest,
+    onConnect: handleConnect,
+    onDisconnect: disconnect.begin,
+  });
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -258,22 +387,21 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <SourceChangeWarning />
           <FieldGroup>
             <Field>
-              <Label htmlFor={urlInputId}>{t('sources.connect.serverUrl')}</Label>
+              <Label htmlFor={fields.urlInputId}>{t('sources.connect.serverUrl')}</Label>
               <Input
-                id={urlInputId}
-                placeholder={urlPlaceholder}
+                id={fields.urlInputId}
+                placeholder={fields.urlPlaceholder}
                 value={form.baseUrl}
                 onChange={updateField('baseUrl')}
                 disabled={isBusy}
               />
             </Field>
             <Field>
-              <Label htmlFor={usernameInputId}>{t('sources.connect.username')}</Label>
+              <Label htmlFor={fields.usernameInputId}>{t('sources.connect.username')}</Label>
               <Input
-                id={usernameInputId}
+                id={fields.usernameInputId}
                 autoComplete="username"
                 value={form.username}
                 onChange={updateField('username')}
@@ -281,9 +409,9 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
               />
             </Field>
             <Field>
-              <Label htmlFor={passwordInputId}>{t('sources.connect.password')}</Label>
+              <Label htmlFor={fields.passwordInputId}>{t('sources.connect.password')}</Label>
               <Input
-                id={passwordInputId}
+                id={fields.passwordInputId}
                 type="password"
                 autoComplete="current-password"
                 value={form.password}
@@ -302,45 +430,16 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
               onToggle={toggleSelected}
             />
           )}
-          <DialogFooter>
-            <div
-              ref={containerRef}
-              className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-            >
-              <DialogClose asChild>
-                <Button
-                  variant="outline"
-                  onClick={close}
-                  disabled={isBusy}
-                  className={focusRing(focusedIndex, 0)}
-                >
-                  {t('common.actions.cancel')}
-                </Button>
-              </DialogClose>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    disabled={!canSubmit || isBusy}
-                    onClick={handleTest}
-                    aria-label={testState.tooltip}
-                    className={focusRing(focusedIndex, 1)}
-                  >
-                    {testState.icon}
-                    {t('sources.connect.testConnection')}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{testState.tooltip}</TooltipContent>
-              </Tooltip>
-              <Button
-                disabled={!canConnect}
-                onClick={handleConnect}
-                className={focusRing(focusedIndex, 2)}
-              >
-                {t('sources.connect.connect')}
-              </Button>
-            </div>
-          </DialogFooter>
+          <RemoteCurrentSource currentSource={currentSource} confirming={disconnect.confirming} />
+          <SourceDialogFooter
+            open={open}
+            onBack={close}
+            confirming={disconnect.confirming}
+            pending={disconnect.pending}
+            onCancelDisconnect={disconnect.cancel}
+            onConfirmDisconnect={disconnect.confirm}
+            actions={footerActions}
+          />
         </div>
       </DialogContent>
     </Dialog>

@@ -25,7 +25,7 @@ use crate::song::{Song, SongOrigin};
 
 use super::{
     MediaSource, SCAN_BATCH_SIZE, ScanContext, SourceKind, StreamResponse,
-    apply_refreshed_metadata, flush_batch, retained_cover,
+    apply_refreshed_metadata, flush_batch, remote_media_path, retained_cover,
 };
 
 pub(crate) mod client;
@@ -92,7 +92,10 @@ impl PlexAuth {
     }
 
     pub fn from_config(config: &AppConfig) -> Option<Self> {
-        config.library_source.as_ref().and_then(Self::from_source)
+        config
+            .library_sources
+            .iter()
+            .find_map(|entry| Self::from_source(&entry.source))
     }
 
     pub fn client(&self) -> PlexClient {
@@ -105,6 +108,7 @@ impl PlexAuth {
 }
 
 pub struct PlexSource {
+    id: String,
     auth: PlexAuth,
     client: PlexClient,
     download_client: PlexClient,
@@ -119,10 +123,11 @@ struct PlexScanState {
 }
 
 impl PlexSource {
-    pub fn new(auth: PlexAuth) -> Self {
+    pub fn new(id: String, auth: PlexAuth) -> Self {
         let client = auth.client();
         let download_client = auth.download_client();
         Self {
+            id,
             auth,
             client,
             download_client,
@@ -187,7 +192,7 @@ impl PlexSource {
         }
 
         let item_id = item.rating_key.clone();
-        let stable_id = format!("plex:{item_id}");
+        let stable_id = format!("plex:{}:{item_id}", self.id);
         let file_hash = blake3::hash(stable_id.as_bytes()).to_hex()[..32].to_owned();
         let container = part
             .container
@@ -201,8 +206,9 @@ impl PlexSource {
         });
 
         Some(Song {
-            path: source_cache_path(cache, &file_hash, container.as_deref()),
+            path: remote_media_path(cache, &self.id, &file_hash, container.as_deref()),
             file_hash,
+            source_id: Some(self.id.clone()),
             title: pick_string(item.title.as_deref(), "Unknown"),
             artist: pick_string(
                 item.grandparent_title
@@ -274,7 +280,11 @@ impl PlexSource {
             let page = self.fetch_page(section_id, media_type, offset)?;
             if first_page {
                 state.expected_total += page.total_size.unwrap_or(page.metadata.len());
-                let _ = library_db::update_library_meta(&self.label(), state.expected_total);
+                let _ = library_db::update_source_scan_meta(
+                    &self.id,
+                    &self.label(),
+                    state.expected_total,
+                );
                 first_page = false;
             }
             let received = page.metadata.len();
@@ -291,6 +301,7 @@ impl PlexSource {
                     let cached_tag = state.known_covers.get(&item.rating_key).cloned().flatten();
                     if upstream_tag != cached_tag {
                         let _ = library_db::remote::refresh_remote_cover_for_item(
+                            &self.id,
                             ORIGIN_KIND,
                             &item.rating_key,
                             |_| {
@@ -358,6 +369,10 @@ impl PlexSource {
 }
 
 impl MediaSource for PlexSource {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
     fn kind(&self) -> SourceKind {
         SourceKind::Plex
     }
@@ -378,8 +393,9 @@ impl MediaSource for PlexSource {
             ));
         }
         let mut state = PlexScanState {
-            known: library_db::remote::load_remote_item_ids(ORIGIN_KIND).unwrap_or_default(),
-            known_covers: library_db::remote::load_remote_cover_tags(ORIGIN_KIND)
+            known: library_db::remote::load_remote_item_ids(&self.id, ORIGIN_KIND)
+                .unwrap_or_default(),
+            known_covers: library_db::remote::load_remote_cover_tags(&self.id, ORIGIN_KIND)
                 .unwrap_or_default(),
             seen_ids: HashSet::new(),
             batch: Vec::new(),
@@ -412,9 +428,13 @@ impl MediaSource for PlexSource {
         }
         flush_batch(&mut state.batch, ctx.generation);
         let seen_ids: Vec<String> = state.seen_ids.into_iter().collect();
-        let _ = library_db::update_library_meta(&self.label(), seen_ids.len());
+        let _ = library_db::update_source_scan_meta(&self.id, &self.label(), seen_ids.len());
         if complete_catalogue {
-            let _ = library_db::remote::delete_remote_songs_not_in_item_ids(ORIGIN_KIND, &seen_ids);
+            let _ = library_db::remote::delete_remote_songs_not_in_item_ids(
+                &self.id,
+                ORIGIN_KIND,
+                &seen_ids,
+            );
         }
         info!("[plex] Sync done — saw {} items", seen_ids.len());
 
@@ -424,6 +444,7 @@ impl MediaSource for PlexSource {
                     return Ok(());
                 }
                 if let Err(error) = library_db::replace_all_playlists(
+                    &self.id,
                     &playlists,
                     PlaylistSongKeyKind::RemoteItemId {
                         origin_kind: ORIGIN_KIND,
@@ -487,7 +508,15 @@ impl MediaSource for PlexSource {
                 "Plex returned an unsafe media path".into(),
             ));
         }
-        let destination = source_cache_path(cache, &song.file_hash, container.as_deref());
+        let destination = remote_media_path(cache, &self.id, &song.file_hash, container.as_deref());
+        if let Some(existing) = super::existing_remote_media_path(
+            cache,
+            &self.id,
+            &song.file_hash,
+            container.as_deref(),
+        ) {
+            return Ok(existing);
+        }
         info!("[plex] Downloading source for {item_id}");
         self.download_client
             .download_to_file("download source", part_key, &destination)
@@ -508,15 +537,6 @@ impl MediaSource for PlexSource {
             .open_stream("stream video", part_key, range)
             .map(Some)
     }
-}
-
-fn source_cache_path(cache: &CacheDir, file_hash: &str, container: Option<&str>) -> PathBuf {
-    let directory = cache.path.join("sources");
-    let _ = std::fs::create_dir_all(&directory);
-    let extension = container
-        .filter(|value| value.chars().all(|ch| ch.is_ascii_alphanumeric()))
-        .unwrap_or("bin");
-    directory.join(format!("{file_hash}.{extension}"))
 }
 
 fn safe_server_path(path: &str) -> bool {

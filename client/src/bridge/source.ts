@@ -60,8 +60,8 @@ export const setLibrarySource = async (source: LibrarySource): Promise<AppConfig
   return await invoke<AppConfig>('set_library_source', { source });
 };
 
-export const clearLibrarySource = async (): Promise<AppConfig> => {
-  return await invoke<AppConfig>('clear_library_source');
+export const removeLibrarySource = async (id: string): Promise<AppConfig> => {
+  return await invoke<AppConfig>('remove_library_source', { id });
 };
 
 export const jellyfinLogin = async (params: {

@@ -2,12 +2,13 @@ import { memo, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { SONG_COLUMNS } from '../song-columns';
+import type { SongColumn } from '../song-columns';
 import type { SongItemProps, SongListActions } from '../types';
 
 type SongTableRowProps = {
   bestScore?: number;
   actions: SongListActions;
+  columns: SongColumn[];
 } & SongItemProps;
 
 export const SongTableRow = memo(
@@ -20,6 +21,7 @@ export const SongTableRow = memo(
     onSelect,
     bestScore,
     actions,
+    columns,
   }: SongTableRowProps) => {
     const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
@@ -41,7 +43,7 @@ export const SongTableRow = memo(
           (isFocused || isSelected) && '[&>td]:bg-primary/15 hover:[&>td]:bg-primary/20',
         )}
       >
-        {SONG_COLUMNS.map((column) => (
+        {columns.map((column) => (
           <td key={column.id} className={column.tdClassName}>
             {column.cell(song, queueStatus, bestScore, actions)}
           </td>

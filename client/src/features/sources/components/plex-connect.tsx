@@ -5,17 +5,20 @@ import { toast } from 'sonner';
 import { openUrl } from '@/bridge/opener';
 import { plexBeginPin, plexManualLogin, plexPollPin } from '@/bridge/source';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
-import { useDialogNav } from '@/features/menu/hooks/use-dialog-nav';
-import { SourceChangeWarning } from '@/features/sources/components/source-change-warning';
+import {
+  SourceDialogFooter,
+  SourceDisconnectWarning,
+  type SourceFooterAction,
+} from '@/features/sources/components/source-disconnect';
+import { useSourceDisconnect } from '@/features/sources/hooks/use-source-disconnect';
+import { getSourceEntry, type LibrarySourceEntryOf } from '@/features/sources/lib/library-source';
 import { useConnectPlex } from '@/features/sources/mutations/use-source-mutations';
 import { t, type TranslationKey } from '@/i18n';
-import { Button } from '@/shared/components/ui/button';
 import { Checkbox } from '@/shared/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/ui/dialog';
@@ -29,7 +32,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/components/ui/select';
-import { cn } from '@/shared/utils/cn';
+import { Separator } from '@/shared/components/ui/separator';
+import { useConfig } from '@/shared/config/use-config';
 import type { PlexPinStart } from '@/types/PlexPinStart';
 import type { PlexServer } from '@/types/PlexServer';
 
@@ -79,6 +83,9 @@ const signInCopy = (
 const manualCredentialsReady = (url: string, token: string): boolean =>
   url.trim() !== '' && token !== '';
 
+const initialManualUrl = (entry: LibrarySourceEntryOf<'plex'> | null): string =>
+  entry?.source.base_url ?? '';
+
 const BusyIcon = ({ active }: { active: boolean }) =>
   active ? <Loader2Icon className="animate-spin" /> : null;
 
@@ -112,38 +119,51 @@ const PlexSignInStatus = ({
   );
 };
 
+const anyTrue = (...values: boolean[]): boolean => values.some(Boolean);
+
+const PlexCurrentSource = ({
+  currentSource,
+  confirming,
+}: {
+  currentSource: LibrarySourceEntryOf<'plex'> | null;
+  confirming: boolean;
+}) => {
+  if (!currentSource) {
+    return null;
+  }
+  return (
+    <>
+      <Separator />
+      <p className="text-xs text-muted-foreground">
+        {t('sources.current.connectedTo', { source: currentSource.label })}
+      </p>
+      {confirming && <SourceDisconnectWarning entry={currentSource} />}
+    </>
+  );
+};
+
 export const PlexConnectDialog = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const { mode, close } = useDialog();
+  const { data: config } = useConfig();
+  const currentSource = getSourceEntry(config, 'plex');
   const open = mode === 'plex-connect';
   const [advanced, setAdvanced] = useState(false);
   const [pin, setPin] = useState<PlexPinStart | null>(null);
   const [servers, setServers] = useState<PlexServer[]>([]);
   const [serverIndex, setServerIndex] = useState(0);
   const [sectionIds, setSectionIds] = useState<string[]>([]);
-  const [manualUrl, setManualUrl] = useState('');
+  const [manualUrl, setManualUrl] = useState(() => initialManualUrl(currentSource));
   const [manualToken, setManualToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [signInPhase, setSignInPhase] = useState<'waiting' | 'discovering'>('waiting');
   const polling = useRef(false);
   const connect = useConnectPlex();
+  const disconnect = useSourceDisconnect(currentSource ?? null, close);
 
   const { server, sections } = selectedServer(servers, serverIndex);
   const hasServers = servers.length > 0;
   const view = plexViewState(hasServers, advanced, pin !== null);
   const canConnect = plexCanConnect(server, sectionIds, connect.isPending);
-  const { focusedIndex } = useDialogNav({
-    open,
-    itemCount: hasServers ? 2 : 3,
-    onBack: close,
-    containerRef,
-  });
-  const navClass = (index: number) =>
-    cn(
-      'focus-visible:ring-0 focus-visible:border-transparent',
-      focusedIndex === index && 'ring-2 ring-primary',
-    );
-
   useEffect(() => {
     if (!open || !pin || servers.length > 0) {
       return undefined;
@@ -265,6 +285,80 @@ export const PlexConnectDialog = () => {
     );
   };
 
+  const footerActions: SourceFooterAction[] = [
+    {
+      key: 'cancel',
+      label: t('common.actions.cancel'),
+      onClick: close,
+      variant: 'outline',
+      disabled: anyTrue(busy, connect.isPending, disconnect.pending),
+    },
+  ];
+
+  if (view.hostedActions) {
+    footerActions.push(
+      {
+        key: 'advanced',
+        label: t('sources.plexConnect.advanced'),
+        onClick: () => setAdvanced(true),
+        variant: 'outline',
+        disabled: anyTrue(busy, disconnect.pending),
+      },
+      {
+        key: 'sign-in',
+        label: <HostedSignInLabel pin={pin} />,
+        onClick: () => {
+          if (pin === null) {
+            void startHostedSignIn();
+          } else {
+            void openUrl(pin.auth_url);
+          }
+        },
+        icon: <BusyIcon active={busy} />,
+        disabled: anyTrue(busy, disconnect.pending),
+      },
+    );
+  } else if (view.manualActions) {
+    footerActions.push(
+      {
+        key: 'back',
+        label: t('common.actions.back'),
+        onClick: () => setAdvanced(false),
+        variant: 'outline',
+        disabled: anyTrue(busy, disconnect.pending),
+      },
+      {
+        key: 'verify',
+        label: t('sources.plexConnect.testServer'),
+        onClick: () => void verifyManualServer(),
+        icon: <BusyIcon active={busy} />,
+        disabled: anyTrue(
+          busy,
+          disconnect.pending,
+          !manualCredentialsReady(manualUrl, manualToken),
+        ),
+      },
+    );
+  } else if (view.connectAction) {
+    footerActions.push({
+      key: 'connect',
+      label: t('sources.plexConnect.connectSelectedLibraries'),
+      onClick: handleConnect,
+      icon: <BusyIcon active={connect.isPending} />,
+      disabled: anyTrue(!canConnect, disconnect.pending),
+    });
+  }
+
+  if (currentSource) {
+    footerActions.push({
+      key: 'disconnect',
+      label: t('sources.disconnect.action'),
+      onClick: disconnect.begin,
+      variant: 'destructive',
+      disabled: anyTrue(busy, connect.isPending),
+    });
+  }
+
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
@@ -274,8 +368,6 @@ export const PlexConnectDialog = () => {
             {t('sources.plexConnect.connectThroughPlexOnTheDescription')}
           </DialogDescription>
         </DialogHeader>
-
-        <SourceChangeWarning />
 
         <PlexSignInStatus visible={view.signInStatus} pin={pin} phase={signInPhase} />
 
@@ -360,73 +452,17 @@ export const PlexConnectDialog = () => {
           </div>
         )}
 
-        <DialogFooter>
-          <div
-            ref={containerRef}
-            className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-          >
-            <Button
-              variant="outline"
-              onClick={close}
-              disabled={busy || connect.isPending}
-              className={navClass(0)}
-            >
-              {t('common.actions.cancel')}
-            </Button>
-            {view.hostedActions && (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={() => setAdvanced(true)}
-                  disabled={busy}
-                  className={navClass(1)}
-                >
-                  {t('sources.plexConnect.advanced')}
-                </Button>
-                <Button
-                  onClick={() => {
-                    if (pin === null) {
-                      void startHostedSignIn();
-                      return;
-                    }
-                    void openUrl(pin.auth_url);
-                  }}
-                  disabled={busy}
-                  className={navClass(2)}
-                >
-                  <BusyIcon active={busy} />
-                  <HostedSignInLabel pin={pin} />
-                </Button>
-              </>
-            )}
-            {view.manualActions && (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={() => setAdvanced(false)}
-                  disabled={busy}
-                  className={navClass(1)}
-                >
-                  {t('common.actions.back')}
-                </Button>
-                <Button
-                  onClick={() => void verifyManualServer()}
-                  disabled={busy || !manualCredentialsReady(manualUrl, manualToken)}
-                  className={navClass(2)}
-                >
-                  <BusyIcon active={busy} />
-                  {t('sources.plexConnect.testServer')}
-                </Button>
-              </>
-            )}
-            {view.connectAction && (
-              <Button onClick={handleConnect} disabled={!canConnect} className={navClass(1)}>
-                <BusyIcon active={connect.isPending} />
-                {t('sources.plexConnect.connectSelectedLibraries')}
-              </Button>
-            )}
-          </div>
-        </DialogFooter>
+        <PlexCurrentSource currentSource={currentSource} confirming={disconnect.confirming} />
+
+        <SourceDialogFooter
+          open={open}
+          onBack={close}
+          confirming={disconnect.confirming}
+          pending={disconnect.pending}
+          onCancelDisconnect={disconnect.cancel}
+          onConfirmDisconnect={disconnect.confirm}
+          actions={footerActions}
+        />
       </DialogContent>
     </Dialog>
   );

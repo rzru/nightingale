@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -64,6 +64,24 @@ pub enum LibrarySource {
     },
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, TS, PartialEq, Eq)]
+#[ts(export)]
+pub struct LibrarySourceEntry {
+    pub id: String,
+    pub label: String,
+    pub source: LibrarySource,
+}
+
+impl LibrarySourceEntry {
+    pub fn new(source: LibrarySource) -> Self {
+        Self {
+            id: source.stable_id(),
+            label: source.display_label(),
+            source,
+        }
+    }
+}
+
 impl std::fmt::Debug for LibrarySource {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -118,6 +136,46 @@ impl std::fmt::Debug for LibrarySource {
 }
 
 impl LibrarySource {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Folder { .. } => "folder",
+            Self::Jellyfin { .. } => "jellyfin",
+            Self::Navidrome { .. } => "navidrome",
+            Self::Plex { .. } => "plex",
+        }
+    }
+
+    /// Stable across restarts and config rewrites. A reconnect to the same
+    /// server/user/path updates the existing source instead of duplicating it.
+    pub fn stable_id(&self) -> String {
+        let identity = match self {
+            Self::Folder { path } => format!("folder:{}", path.to_string_lossy()),
+            Self::Jellyfin {
+                base_url, user_id, ..
+            } => format!("jellyfin:{base_url}:{user_id}"),
+            Self::Navidrome {
+                base_url, username, ..
+            } => format!("navidrome:{base_url}:{username}"),
+            Self::Plex {
+                base_url,
+                machine_id,
+                username,
+                ..
+            } => format!("plex:{base_url}:{machine_id}:{username}"),
+        };
+        let digest = blake3::hash(identity.as_bytes()).to_hex()[..12].to_string();
+        format!("{}-{digest}", self.kind())
+    }
+
+    pub fn display_label(&self) -> String {
+        match self {
+            Self::Folder { path } => path.to_string_lossy().into_owned(),
+            Self::Jellyfin { base_url, .. } => format!("Jellyfin: {base_url}"),
+            Self::Navidrome { base_url, .. } => format!("Navidrome: {base_url}"),
+            Self::Plex { server_name, .. } => format!("Plex: {server_name}"),
+        }
+    }
+
     /// Apply `transform` to every credential field that lives in the
     /// secret-at-rest envelope (Jellyfin's access token, Navidrome's
     /// password). New remote sources that carry secrets must extend this
@@ -184,6 +242,8 @@ pub struct AppConfig {
     pub last_folder: Option<PathBuf>,
     #[serde(default)]
     pub library_source: Option<LibrarySource>,
+    #[serde(default)]
+    pub library_sources: Vec<LibrarySourceEntry>,
     pub last_theme: Option<usize>,
     #[serde(default)]
     pub custom_backgrounds: Vec<CustomBackground>,
@@ -273,6 +333,7 @@ impl Default for AppConfig {
             cache_paths: None,
             last_folder: None,
             library_source: None,
+            library_sources: Vec::new(),
             last_theme: None,
             custom_backgrounds: Vec::new(),
             last_background: None,
@@ -342,14 +403,76 @@ impl AppConfig {
         if self.data_path.is_none() {
             self.data_path = Some(Self::default_data_path());
         }
-        // One-shot promotion of the legacy `last_folder` field into the new
-        // `library_source` enum so old installs keep scanning the same folder.
-        if self.library_source.is_none()
-            && let Some(path) = self.last_folder.take()
-        {
-            self.library_source = Some(LibrarySource::Folder { path });
-        }
+        self.normalize_library_sources();
         self
+    }
+
+    fn normalize_library_sources(&mut self) {
+        if self.library_sources.is_empty() {
+            if let Some(source) = self.library_source.take() {
+                self.library_sources.push(LibrarySourceEntry::new(source));
+            } else if let Some(path) = self.last_folder.take() {
+                self.library_sources
+                    .push(LibrarySourceEntry::new(LibrarySource::Folder { path }));
+            }
+        }
+
+        let mut seen = HashSet::new();
+        let mut seen_kinds = HashSet::new();
+        self.library_sources.retain_mut(|entry| {
+            if entry.id.is_empty() {
+                entry.id = entry.source.stable_id();
+            }
+            if entry.label.is_empty() {
+                entry.label = entry.source.display_label();
+            }
+            seen.insert(entry.id.clone()) && seen_kinds.insert(entry.source.kind())
+        });
+
+        self.library_source = self
+            .library_sources
+            .first()
+            .map(|entry| entry.source.clone());
+    }
+
+    pub fn source_by_id(&self, id: &str) -> Option<&LibrarySourceEntry> {
+        self.library_sources.iter().find(|entry| entry.id == id)
+    }
+
+    pub fn upsert_source(&mut self, source: LibrarySource) -> LibrarySourceEntry {
+        let entry = LibrarySourceEntry::new(source);
+        if let Some(existing) = self
+            .library_sources
+            .iter_mut()
+            .find(|existing| existing.source.kind() == entry.source.kind())
+        {
+            *existing = entry.clone();
+        } else {
+            self.library_sources.push(entry.clone());
+        }
+        self.library_source = self
+            .library_sources
+            .first()
+            .map(|entry| entry.source.clone());
+        entry
+    }
+
+    pub fn remove_source(&mut self, id: &str) -> bool {
+        let before = self.library_sources.len();
+        self.library_sources.retain(|entry| entry.id != id);
+        self.library_source = self
+            .library_sources
+            .first()
+            .map(|entry| entry.source.clone());
+        self.library_sources.len() != before
+    }
+
+    pub fn replace_sources(&mut self, sources: Vec<LibrarySource>) {
+        self.library_sources = sources.into_iter().map(LibrarySourceEntry::new).collect();
+        self.library_source = self
+            .library_sources
+            .first()
+            .map(|entry| entry.source.clone());
     }
 
     /// Pre-Jellyfin builds never wrote `last_folder` — the chosen folder lived
@@ -357,7 +480,7 @@ impl AppConfig {
     /// upgrading with a pre-existing library don't lose their source (and the
     /// Rescan button doesn't get stuck disabled).
     fn migrate_from_library_db(&mut self) -> bool {
-        if self.library_source.is_some() {
+        if !self.library_sources.is_empty() {
             return false;
         }
 
@@ -374,7 +497,9 @@ impl AppConfig {
             return false;
         }
 
-        self.library_source = Some(LibrarySource::Folder { path });
+        self.library_sources
+            .push(LibrarySourceEntry::new(LibrarySource::Folder { path }));
+        self.normalize_library_sources();
 
         true
     }
@@ -387,9 +512,10 @@ impl AppConfig {
                 let has_library_source_key = serde_json::from_str::<serde_json::Value>(&s)
                     .ok()
                     .and_then(|value| {
-                        value
-                            .as_object()
-                            .map(|obj| obj.contains_key("library_source"))
+                        value.as_object().map(|obj| {
+                            obj.contains_key("library_source")
+                                || obj.contains_key("library_sources")
+                        })
                     })
                     .unwrap_or(false);
 
@@ -404,17 +530,32 @@ impl AppConfig {
         let (mut config, mut should_save, allow_db_source_migration) = match loaded {
             Some((mut cfg, has_library_source_key)) => {
                 let had_data_path = cfg.data_path.is_some();
-                let had_library_source = cfg.library_source.is_some();
+                let had_sources = !cfg.library_sources.is_empty();
+                let had_library_source = cfg.library_source.is_some() || had_sources;
                 let had_legacy_folder = cfg.last_folder.is_some();
                 let had_plaintext_secret = cfg
                     .library_source
                     .as_ref()
-                    .is_some_and(has_plaintext_secret);
+                    .is_some_and(has_plaintext_secret)
+                    || cfg
+                        .library_sources
+                        .iter()
+                        .any(|entry| has_plaintext_secret(&entry.source));
                 let needs_save = !had_data_path
                     || (!had_library_source && had_legacy_folder)
+                    || (!had_sources && cfg.library_source.is_some())
                     || had_plaintext_secret;
                 if let Some(src) = cfg.library_source.take() {
                     cfg.library_source = Some(src.map_secret(secret::decrypt_string));
+                }
+                for entry in &mut cfg.library_sources {
+                    let source = std::mem::replace(
+                        &mut entry.source,
+                        LibrarySource::Folder {
+                            path: PathBuf::new(),
+                        },
+                    );
+                    entry.source = source.map_secret(secret::decrypt_string);
                 }
                 (cfg.with_defaults(), needs_save, !has_library_source_key)
             }
@@ -424,6 +565,7 @@ impl AppConfig {
         if allow_db_source_migration && config.migrate_from_library_db() {
             should_save = true;
         }
+        config.normalize_library_sources();
 
         if should_save {
             config.save();
@@ -438,9 +580,21 @@ impl AppConfig {
             let _ = std::fs::create_dir_all(parent);
         }
         let mut for_disk = self.clone();
-        if let Some(src) = for_disk.library_source.take() {
-            for_disk.library_source = Some(src.map_secret(secret::encrypt_string));
+        for_disk.normalize_library_sources();
+        for entry in &mut for_disk.library_sources {
+            let source = std::mem::replace(
+                &mut entry.source,
+                LibrarySource::Folder {
+                    path: PathBuf::new(),
+                },
+            );
+            entry.source = source.map_secret(secret::encrypt_string);
+            entry.label = entry.source.display_label();
         }
+        for_disk.library_source = for_disk
+            .library_sources
+            .first()
+            .map(|entry| entry.source.clone());
         if let Ok(json) = serde_json::to_string_pretty(&for_disk) {
             let _ = std::fs::write(&path, json);
         }

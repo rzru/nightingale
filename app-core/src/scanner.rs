@@ -19,7 +19,7 @@ use crate::{
     library_db,
     library_model::{LibraryMenuFilters, LoadSongsParams, SongTarget, SongsMeta, SongsStore},
     song::try_read_transcript_meta,
-    source::{ScanContext, active_source_from_config},
+    source::{ScanContext, source_from_entry},
 };
 
 impl SongsStore {
@@ -63,57 +63,71 @@ impl SongsStore {
         library_db::load_songs_by_hashes(file_hashes).unwrap_or_default()
     }
 
+    pub fn load_by_hash(file_hash: &str, source_id: Option<&str>) -> Option<crate::song::Song> {
+        library_db::load_song_by_hash_and_source(file_hash, source_id)
+            .ok()
+            .flatten()
+    }
+
     pub fn load_meta() -> SongsMeta {
         library_db::load_meta_sql().unwrap_or_default()
     }
 }
 
-/// Trigger a scan using whatever `LibrarySource` is currently configured.
-/// Returns immediately; the scan runs on a background thread.
+/// Trigger a scan of every configured source. Returns immediately; the scan
+/// runs on a background thread and sources are visited one at a time because
+/// the library DB has a single SQLite connection.
 pub fn start_scan() {
     let scan_generation = library_db::bump_scan_generation();
+    let config = AppConfig::load();
+    let entries = config.library_sources.clone();
 
-    let source = match active_source_from_config(&AppConfig::load()) {
-        Ok(Some(s)) => s,
-        Ok(None) => {
-            warn!("[scanner] No library source configured; ignoring scan request");
-            return;
-        }
-        Err(e) => {
-            warn!("[scanner] Failed to instantiate library source: {e}");
-            return;
-        }
-    };
-
-    // If the active source's identity changed (folder → Jellyfin, different
-    // Jellyfin server, different folder path) the rows already in the DB
-    // belong to a different library and would otherwise stick around — each
-    // source's per-scan pruning only touches its own rows. Wipe everything
-    // up front so the upcoming scan starts from a clean slate.
-    let new_label = source.label();
-    let (existing_label, _) = library_db::read_library_meta().unwrap_or_default();
-    if existing_label != new_label {
-        let _ = library_db::replace_all_songs_sorted(&[]);
-        let _ = library_db::analysis_queue_clear();
-        let _ = library_db::update_library_meta(&new_label, 0);
+    if entries.is_empty() {
+        warn!("[scanner] No library source configured; ignoring scan request");
+        return;
     }
 
     std::thread::spawn(move || {
+        let _ = library_db::backfill_source_ids(&entries);
         let cache = CacheDir::new();
-        let ctx = ScanContext {
-            generation: scan_generation,
-            cache: &cache,
-        };
-        if let Err(e) = source.scan(&ctx) {
-            warn!("[scanner] Scan failed: {e}");
+        for entry in &entries {
+            if !library_db::scan_generation_is_current(scan_generation) {
+                return;
+            }
+            let source = match source_from_entry(entry) {
+                Ok(source) => source,
+                Err(error) => {
+                    warn!(
+                        "[scanner] Failed to instantiate source {}: {error}",
+                        entry.label
+                    );
+                    continue;
+                }
+            };
+            let ctx = ScanContext {
+                generation: scan_generation,
+                cache: &cache,
+            };
+            if let Err(error) = source.scan(&ctx) {
+                warn!("[scanner] Scan failed for {}: {error}", entry.label);
+            }
+        }
+
+        if !library_db::scan_generation_is_current(scan_generation) {
             return;
         }
 
-        if library_db::scan_generation_is_current(scan_generation)
-            && AppConfig::load().auto_analyze()
-        {
+        let label = entries
+            .iter()
+            .map(|entry| entry.label.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let count = library_db::count_songs().unwrap_or(0);
+        let _ = library_db::update_library_meta(&label, count);
+
+        if AppConfig::load().auto_analyze() {
             let _ = analyzer::enqueue(SongTarget::Filter {
-                filters: LibraryMenuFilters::default(),
+                filters: Box::new(LibraryMenuFilters::default()),
             });
         }
     });

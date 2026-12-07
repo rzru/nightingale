@@ -17,7 +17,7 @@ use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
 use crate::lyrics::{fetch_lrclib_lyrics, write_lyrics_file};
 use crate::song::{Song, SongOrigin, TranscriptSource, compute_file_hash, read_transcript_meta};
-use crate::source::{MediaSource, active_source};
+use crate::source::{remote_media_path, source_for_song};
 
 // ─── Analysis queue (persisted to disk) ──────────────────────────────
 
@@ -759,11 +759,7 @@ pub fn reanalyze_force_transcribe(target: SongTarget) -> Result<usize, String> {
 }
 
 // Refresh metadata such as artist and cover art without touching analysis-derived fields.
-fn refresh_metadata_one(
-    file_hash: &str,
-    source: &dyn MediaSource,
-    cache: &CacheDir,
-) -> Result<bool, String> {
+fn refresh_metadata_one(file_hash: &str, cache: &CacheDir) -> Result<bool, String> {
     let Some(mut song) = library_db::load_song_by_hash(file_hash).map_err(|e| e.to_string())?
     else {
         return Ok(false);
@@ -771,6 +767,7 @@ fn refresh_metadata_one(
     if song.usdx.is_some() || crate::playback::song_is_nge(&song) {
         return Ok(false);
     }
+    let source = source_for_song(&song).map_err(|e| e.to_string())?;
     source
         .refresh_metadata(&mut song, cache)
         .map_err(|e| e.to_string())?;
@@ -779,14 +776,11 @@ fn refresh_metadata_one(
 }
 
 pub fn refresh_metadata(target: SongTarget) -> Result<usize, String> {
-    let source = active_source()
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "no active library source".to_string())?;
     let cache = CacheDir::new();
     run_for_target(
         target,
         library_db::iter_file_hashes_filtered_refreshable,
-        |hash| refresh_metadata_one(hash, source.as_ref(), &cache),
+        |hash| refresh_metadata_one(hash, &cache),
     )
 }
 
@@ -1229,11 +1223,10 @@ fn prepare_audio_for_analysis(
 ) -> Result<(Song, PathBuf, String), NightingaleError> {
     match &song.origin {
         SongOrigin::LocalFile => Ok((song.clone(), song.path.clone(), song.file_hash.clone())),
-        // Both remote origins go through the active source's
-        // `ensure_local_media` and then get rekeyed to the true Blake3 hash.
+        // Remote origins go through their owning source's `ensure_local_media`
+        // and then get rekeyed to the true Blake3 hash.
         SongOrigin::Jellyfin { .. } | SongOrigin::Navidrome { .. } | SongOrigin::Plex { .. } => {
-            let source = active_source()?
-                .ok_or_else(|| NightingaleError::Other("no active library source".into()))?;
+            let source = source_for_song(song)?;
             let downloaded_path = source.ensure_local_media(song, cache)?;
 
             let real_hash = compute_file_hash(&downloaded_path)?;
@@ -1245,10 +1238,7 @@ fn prepare_audio_for_analysis(
                 .extension()
                 .and_then(|e| e.to_str())
                 .unwrap_or("bin");
-            let new_source_path = cache
-                .path
-                .join("sources")
-                .join(format!("{real_hash}.{ext}"));
+            let new_source_path = remote_media_path(cache, source.id(), &real_hash, Some(ext));
 
             if new_source_path != downloaded_path {
                 if let Some(parent) = new_source_path.parent() {

@@ -32,7 +32,7 @@ use crate::song::{Song, SongOrigin};
 
 use super::{
     MediaSource, SCAN_BATCH_SIZE, ScanContext, SourceKind, StreamResponse,
-    apply_refreshed_metadata, flush_batch, retained_cover,
+    apply_refreshed_metadata, flush_batch, remote_media_path, retained_cover,
 };
 
 pub(crate) mod client;
@@ -85,7 +85,9 @@ impl JellyfinAuth {
     }
 
     pub fn from_config(cfg: &AppConfig) -> Option<Self> {
-        cfg.library_source.as_ref().and_then(Self::from_source)
+        cfg.library_sources
+            .iter()
+            .find_map(|entry| Self::from_source(&entry.source))
     }
 
     /// Build a client suitable for control-plane calls (list, login, ping).
@@ -106,6 +108,7 @@ impl JellyfinAuth {
 }
 
 pub struct JellyfinSource {
+    id: String,
     auth: JellyfinAuth,
     client: JellyfinClient,
     download_client: JellyfinClient,
@@ -122,10 +125,11 @@ struct JellyfinScanState {
 }
 
 impl JellyfinSource {
-    pub fn new(auth: JellyfinAuth) -> Self {
+    pub fn new(id: String, auth: JellyfinAuth) -> Self {
         let client = auth.client();
         let download_client = auth.download_client();
         Self {
+            id,
             auth,
             client,
             download_client,
@@ -191,7 +195,11 @@ impl JellyfinSource {
                 // `scan` corrects any divergence from actually-seen ids.
                 state.expected_total = state.expected_total - parent_total + page_count;
                 parent_total = page_count;
-                let _ = library_db::update_library_meta(folder_label, state.expected_total);
+                let _ = library_db::update_source_scan_meta(
+                    &self.id,
+                    folder_label,
+                    state.expected_total,
+                );
             }
             let received = page.items.len();
             if received == 0 {
@@ -216,6 +224,7 @@ impl JellyfinSource {
                     let cached_tag = state.known_covers.get(&item.id).cloned().flatten();
                     if upstream_tag != cached_tag {
                         let _ = library_db::remote::refresh_remote_cover_for_item(
+                            &self.id,
                             ORIGIN_KIND,
                             &item.id,
                             |item_id| {
@@ -300,7 +309,7 @@ impl JellyfinSource {
         }
         let item_id = item.id.clone();
 
-        let stable_id = format!("jellyfin:{item_id}");
+        let stable_id = format!("jellyfin:{}:{item_id}", self.id);
         let file_hash = blake3::hash(stable_id.as_bytes()).to_hex()[..32].to_string();
 
         let title = pick_string(item.name.as_deref(), "Unknown");
@@ -337,7 +346,7 @@ impl JellyfinSource {
                 .and_then(|s| s.container.clone())
         });
 
-        let placeholder_path = source_cache_path(cache, &file_hash, container.as_deref());
+        let placeholder_path = remote_media_path(cache, &self.id, &file_hash, container.as_deref());
 
         let cover_tag = item
             .image_tags
@@ -353,6 +362,7 @@ impl JellyfinSource {
         Some(Song {
             path: placeholder_path,
             file_hash,
+            source_id: Some(self.id.clone()),
             title,
             artist,
             album,
@@ -409,10 +419,15 @@ impl JellyfinSource {
             ));
         };
 
-        let dest = source_cache_path(cache, &song.file_hash, container.as_deref());
-        if dest.is_file() {
+        if let Some(dest) = super::existing_remote_media_path(
+            cache,
+            &self.id,
+            &song.file_hash,
+            container.as_deref(),
+        ) {
             return Ok(dest);
         }
+        let dest = remote_media_path(cache, &self.id, &song.file_hash, container.as_deref());
 
         info!("[jellyfin] Downloading source for {item_id}");
         let path = format!("/Items/{}/Download", urlencoding::encode(item_id));
@@ -435,6 +450,10 @@ impl JellyfinSource {
 }
 
 impl MediaSource for JellyfinSource {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
     fn kind(&self) -> SourceKind {
         SourceKind::Jellyfin
     }
@@ -446,8 +465,9 @@ impl MediaSource for JellyfinSource {
     fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError> {
         let folder_label = self.label();
         let mut state = JellyfinScanState {
-            known: library_db::remote::load_remote_item_ids(ORIGIN_KIND).unwrap_or_default(),
-            known_covers: library_db::remote::load_remote_cover_tags(ORIGIN_KIND)
+            known: library_db::remote::load_remote_item_ids(&self.id, ORIGIN_KIND)
+                .unwrap_or_default(),
+            known_covers: library_db::remote::load_remote_cover_tags(&self.id, ORIGIN_KIND)
                 .unwrap_or_default(),
             seen_ids: Vec::new(),
             batch: Vec::new(),
@@ -481,16 +501,21 @@ impl MediaSource for JellyfinSource {
             state.expected_total
         );
 
-        let _ = library_db::update_library_meta(
+        let _ = library_db::update_source_scan_meta(
+            &self.id,
             &folder_label,
             state.expected_total.max(state.seen_ids.len()),
         );
-        let _ =
-            library_db::remote::delete_remote_songs_not_in_item_ids(ORIGIN_KIND, &state.seen_ids);
+        let _ = library_db::remote::delete_remote_songs_not_in_item_ids(
+            &self.id,
+            ORIGIN_KIND,
+            &state.seen_ids,
+        );
 
         match self.fetch_playlists() {
             Ok(playlists) => {
                 if let Err(error) = library_db::replace_all_playlists(
+                    &self.id,
                     &playlists,
                     PlaylistSongKeyKind::RemoteItemId {
                         origin_kind: ORIGIN_KIND,
@@ -568,20 +593,6 @@ fn pick_string(value: Option<&str>, fallback: &str) -> String {
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())
         .unwrap_or_else(|| fallback.to_string())
-}
-
-/// Path of the on-disk cache file we materialise sources into. Also used as
-/// the placeholder `Song.path` for unmaterialised Jellyfin rows — there is
-/// only ever one representation.
-pub(crate) fn source_cache_path(
-    cache: &CacheDir,
-    file_hash: &str,
-    container: Option<&str>,
-) -> PathBuf {
-    let dir = cache.path.join("sources");
-    let _ = std::fs::create_dir_all(&dir);
-    let ext = container.unwrap_or("bin");
-    dir.join(format!("{file_hash}.{ext}"))
 }
 
 // ─── Authentication ──────────────────────────────────────────────────

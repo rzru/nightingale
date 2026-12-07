@@ -2,6 +2,7 @@ import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 
 import { useBestScoresBySongForActiveProfile } from '@/features/profiles/hooks/use-best-scores-by-song';
 import { t } from '@/i18n';
+import { useConfig } from '@/shared/config/use-config';
 import { cn } from '@/shared/utils/cn';
 import type { Song } from '@/types/Song';
 import type { SongSort } from '@/types/SongSort';
@@ -92,12 +93,17 @@ export const SongTable = ({
   actions,
 }: SongTableProps) => {
   const bestScores = useBestScoresBySongForActiveProfile();
+  const { data: config } = useConfig();
+  const columns =
+    (config?.library_sources.length ?? 0) > 1
+      ? SONG_COLUMNS
+      : SONG_COLUMNS.filter((column) => column.id !== 'source');
 
   return (
     <table className="w-full border-separate border-spacing-0 text-xs">
       <thead className="song-table-header">
         <tr className="text-left text-muted-foreground">
-          {SONG_COLUMNS.map((column) => (
+          {columns.map((column) => (
             <SongTableHeader
               key={column.id}
               column={column}
@@ -114,6 +120,7 @@ export const SongTable = ({
             key={songKey(song)}
             {...getItemProps(song, index)}
             actions={actions}
+            columns={columns}
             bestScore={bestScores.get(song.file_hash)}
           />
         ))}

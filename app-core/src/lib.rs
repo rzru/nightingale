@@ -39,7 +39,7 @@ pub use cache::{
     clear_videos, default_nightingale_dir, nightingale_dir, normalized_target_path, same_path,
     set_default_data_path,
 };
-pub use config::{AppConfig, LibrarySource, WindowState};
+pub use config::{AppConfig, LibrarySource, LibrarySourceEntry, WindowState};
 pub use library_db::{init_library, library_db_path};
 pub use library_menu::{LibraryMenuItem, LibraryMenuItems, load_library_menu_items};
 pub use library_model::{
@@ -90,10 +90,104 @@ pub use vendor::{
     step_install_python,
 };
 
+fn sync_library_meta(config: &AppConfig) -> Result<(), String> {
+    let label = config
+        .library_sources
+        .iter()
+        .map(|entry| entry.label.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let count = library_db::count_songs().map_err(|error| error.to_string())?;
+    library_db::update_library_meta(&label, count).map_err(|error| error.to_string())
+}
+
+pub fn replace_library_sources(sources: Vec<LibrarySource>) -> Result<AppConfig, String> {
+    library_db::bump_scan_generation();
+    let mut config = AppConfig::load();
+    let previous: Vec<String> = config
+        .library_sources
+        .iter()
+        .map(|entry| entry.id.clone())
+        .collect();
+    config.replace_sources(sources);
+    config.last_folder = None;
+    config.save();
+
+    for id in previous {
+        if config.source_by_id(&id).is_none() {
+            library_db::delete_songs_for_source(&id).map_err(|error| error.to_string())?;
+            library_db::delete_playlists_for_source(&id).map_err(|error| error.to_string())?;
+        }
+    }
+    library_db::analysis_queue_prune_orphans().map_err(|error| error.to_string())?;
+
+    sync_library_meta(&config)?;
+    start_scan();
+    Ok(config)
+}
+
+pub fn set_library_source(source: LibrarySource) -> Result<AppConfig, String> {
+    let mut config = AppConfig::load();
+    let previous = config
+        .library_sources
+        .iter()
+        .find(|entry| entry.source.kind() == source.kind())
+        .map(|entry| entry.id.clone());
+    let entry = config.upsert_source(source);
+    config.last_folder = None;
+    config.save();
+
+    if let Some(previous) = previous
+        && previous != entry.id
+    {
+        library_db::bump_scan_generation();
+        library_db::delete_songs_for_source(&previous).map_err(|error| error.to_string())?;
+        library_db::delete_playlists_for_source(&previous).map_err(|error| error.to_string())?;
+        library_db::analysis_queue_prune_orphans().map_err(|error| error.to_string())?;
+        sync_library_meta(&config)?;
+    }
+
+    start_scan();
+    Ok(config)
+}
+
+pub fn remove_library_source(id: &str) -> Result<AppConfig, String> {
+    library_db::bump_scan_generation();
+    let mut config = AppConfig::load();
+    if !config.remove_source(id) {
+        return Err("library source not found".to_string());
+    }
+    config.save();
+    library_db::delete_songs_for_source(id).map_err(|error| error.to_string())?;
+    library_db::delete_playlists_for_source(id).map_err(|error| error.to_string())?;
+    library_db::analysis_queue_prune_orphans().map_err(|error| error.to_string())?;
+    sync_library_meta(&config)?;
+    Ok(config)
+}
+
+pub fn clear_library_sources() -> Result<AppConfig, String> {
+    library_db::bump_scan_generation();
+    let mut config = AppConfig::load();
+    config.library_sources.clear();
+    config.library_source = None;
+    config.last_folder = None;
+    config.save();
+    library_db::replace_all_songs_sorted(&[]).map_err(|error| error.to_string())?;
+    library_db::analysis_queue_clear().map_err(|error| error.to_string())?;
+    library_db::clear_playlists().map_err(|error| error.to_string())?;
+    library_db::update_library_meta("", 0).map_err(|error| error.to_string())?;
+    Ok(config)
+}
+
 pub fn startup() -> Result<(), String> {
     init_library().map_err(|e| e.to_string())?;
 
     AnalysisQueue::clear();
+
+    let config = AppConfig::load();
+    if let Err(e) = library_db::backfill_source_ids(&config.library_sources) {
+        tracing::warn!("Failed to backfill song source ids: {e}");
+    }
 
     let cache = CacheDir::new();
 
@@ -105,9 +199,9 @@ pub fn startup() -> Result<(), String> {
         tracing::warn!("Failed to refresh analyzer scripts: {e}");
     }
 
-    if AppConfig::load().auto_analyze() {
+    if config.auto_analyze() {
         let _ = enqueue(SongTarget::Filter {
-            filters: LibraryMenuFilters::default(),
+            filters: Box::new(LibraryMenuFilters::default()),
         });
     }
 

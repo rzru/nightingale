@@ -10,6 +10,7 @@ import type { SongSortColumn } from '@/types/SongSortColumn';
 import { AlbumArt } from '../song/album-art';
 import { LanguageBadge, NgeBadge } from '../song/language-badge';
 import { SongQuickActions } from '../song/song-quick-actions';
+import { SourceLabel } from '../song/source-label';
 import { StatusBadge } from '../song/status-badge';
 import type { SongListActions } from './types';
 
@@ -76,6 +77,14 @@ export const SONG_COLUMNS: SongColumn[] = [
     thClassName: 'song-table-album px-2 py-2 font-medium',
     tdClassName: 'song-table-album px-2 py-2 text-muted-foreground',
     cell: (song) => <span className="block truncate">{song.album || '—'}</span>,
+  },
+  {
+    id: 'source',
+    header: 'library.columns.source',
+    sortColumn: 'source',
+    thClassName: 'song-table-source px-2 py-2 font-medium',
+    tdClassName: 'song-table-source px-2 py-2 text-muted-foreground',
+    cell: (song) => <SourceLabel song={song} />,
   },
   {
     id: 'duration',

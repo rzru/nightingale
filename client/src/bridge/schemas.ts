@@ -4,6 +4,7 @@ import { PLAYER_COLOR_VALUES } from '@/shared/player-colors';
 import type { AppConfig } from '@/types/AppConfig';
 import type { CachePaths } from '@/types/CachePaths';
 import type { LibrarySource } from '@/types/LibrarySource';
+import type { LibrarySourceEntry } from '@/types/LibrarySourceEntry';
 import type { Song } from '@/types/Song';
 import type { SongOrigin } from '@/types/SongOrigin';
 import type { SongsMeta } from '@/types/SongsMeta';
@@ -64,6 +65,12 @@ const librarySourceSchema: z.ZodType<LibrarySource> = z.discriminatedUnion('kind
     section_ids: z.array(z.string()),
   }),
 ]);
+
+const librarySourceEntrySchema: z.ZodType<LibrarySourceEntry> = z.object({
+  id: z.string(),
+  label: z.string(),
+  source: librarySourceSchema,
+});
 
 const playerColorSchema = z.enum(PLAYER_COLOR_VALUES);
 
@@ -134,6 +141,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   cache_paths: cachePathsSchema.nullable(),
   last_folder: nullableString,
   library_source: librarySourceSchema.nullable(),
+  library_sources: z.array(librarySourceEntrySchema),
   last_theme: nullableNumber,
   custom_backgrounds: z.array(customBackgroundSchema),
   last_background: backgroundSelectionSchema.nullable(),
@@ -223,6 +231,7 @@ const songOriginSchema: z.ZodType<SongOrigin> = z.discriminatedUnion('kind', [
 export const songSchema: z.ZodType<Song> = z.object({
   path: z.string(),
   file_hash: z.string(),
+  source_id: z.string().nullable(),
   title: z.string(),
   artist: z.string(),
   album: z.string(),

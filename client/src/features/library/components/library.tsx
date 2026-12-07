@@ -88,7 +88,8 @@ export const Library = () => {
   const { focus, actionsRef, setFocus, selectedSong, setSelectedSong } = useMenuFocus();
   const { setScrollContainer, resetScroll } = usePersistentScroll('songList');
   const { search } = useSearch();
-  const { artist, album, playlist, folder, query, status, transcript_source } = useLibraryFilter();
+  const { artist, album, playlist, folder, query, status, transcript_source, source_id } =
+    useLibraryFilter();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useSongs();
   const [queueOpen, setQueueOpen] = useState(false);
   const view: SongListView = config?.song_list_view === 'grid' ? 'grid' : 'table';
@@ -105,6 +106,7 @@ export const Library = () => {
     query,
     status,
     transcript_source,
+    source_id,
     sort,
   ]);
   const previousFilterKeyRef = useRef(filterKey);
@@ -169,6 +171,7 @@ export const Library = () => {
     query,
     status,
     transcript_source,
+    source_id,
   ]);
   const selectSong = useCallback(
     (song: (typeof songs)[number]) => {

@@ -24,6 +24,11 @@ function sourceLabel(source: LibrarySource | null | undefined): string {
   }
 }
 
+const connectingSource = (
+  sources: { label: string }[] | undefined,
+  source: LibrarySource | null | undefined,
+): string => sources?.[0]?.label ?? sourceLabel(source);
+
 export const LibraryProgress = () => {
   const { data: meta } = useSongsMeta();
   const { data: config } = useConfig();
@@ -44,7 +49,7 @@ export const LibraryProgress = () => {
       <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <LoaderCircleIcon className="size-3 animate-spin" />
         {t('library.libraryProgress.connectingToSource', {
-          source: sourceLabel(config?.library_source),
+          source: connectingSource(config?.library_sources, config?.library_source),
         })}
       </div>
     );

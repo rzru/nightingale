@@ -3,6 +3,7 @@ diesel::table! {
         id -> BigInt,
         folder -> Text,
         scan_count -> BigInt,
+        scan_source_id -> Nullable<Text>,
     }
 }
 
@@ -11,6 +12,7 @@ diesel::table! {
         id -> BigInt,
         path -> Text,
         file_hash -> Text,
+        source_id -> Nullable<Text>,
         title -> Text,
         artist -> Text,
         album -> Text,
@@ -39,6 +41,7 @@ diesel::table! {
     playlists (id) {
         id -> Text,
         name -> Text,
+        source_id -> Text,
     }
 }
 

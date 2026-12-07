@@ -6,9 +6,11 @@ import type { MenuFocus } from '@/features/menu/providers/menu-focus-context';
 import { useNavInput } from '../use-nav-input';
 import {
   blurActiveTextInput,
+  dispatchMenuKeyFromNav,
   getActionsCount,
   getActionTarget,
   getSongGridTarget,
+  isInsideMenuOrListbox,
   isSongGrid,
   type SongGridDirection,
 } from './dom';
@@ -30,6 +32,14 @@ export function useMenuNavInput({ menuFocus, refs, lock, scrollToSong }: UseMenu
   useNavInput(
     useCallback(
       (action) => {
+        const active = document.activeElement;
+        if (isInsideMenuOrListbox(active)) {
+          if (active instanceof HTMLElement) {
+            dispatchMenuKeyFromNav(active, action);
+          }
+          return;
+        }
+
         const handleBack = (): boolean => {
           if (!action.back) {
             return false;

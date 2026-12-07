@@ -15,6 +15,7 @@ below.
 
 ### Features
 
+- Added support for multiple song sources: combine a local folder with Plex, Jellyfin, and Navidrome, with per-source status and filtering while duplicate tracks stay separate.
 - Added French as an interface language.
 - Added an experimental "Wav2Vec2-BERT Two-Pass Alignment" lyric timing option for English songs. It splits each song at natural pauses and re-times each chunk with a second model, falling back to the usual WhisperX timing wherever that model isn't confident or a song has no safe pause structure.
 - Playback now has matching sliders for overall volume and guide vocals, plus pickers for microphone, background theme and video flavor, a monitor toggle, and a play/pause button, shown compactly with a single click to reveal the full controls and another to hide them for an uncluttered screen, with Nightingale remembering which of the three you left them in, with keyboard shortcuts shown as key caps beside each control. On touch screens these replace the old block of large on-screen buttons. Your choices carry over to future songs, and overall volume also controls the final score sound.
@@ -27,6 +28,8 @@ below.
 
 ### Fixes
 
+- Re-running setup now installs the Wav2Vec2-BERT two-pass alignment modules, so selecting that lyric timing option no longer fails with `ModuleNotFoundError`.
+- Setup now downloads FFmpeg from GitHub mirrors for Linux and Windows, so the bundled tools arrive much faster than the old slow static-build host. macOS keeps its signed Evermeet build, updated to FFmpeg 9.1.
 - Lyric lines now scale with viewport width and balance wrapped lines, so medium-length sentences no longer strand their last word on a new line.
 - The desktop window bar stays visible and usable while the setup wizard or the small-screen sidebar menu is open, and it no longer takes up space over the playback screen.
 - The phone queue link now keeps the same address across launches, so a QR code scanned earlier keeps working. A phone that scans a new code is also no longer turned away as "remote link is not valid" because of a cookie left from an earlier code.

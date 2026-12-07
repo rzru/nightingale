@@ -13,9 +13,13 @@ use super::schema::songs;
 use super::songs::update_song_fields;
 use super::sql_functions::json_extract_text;
 
-pub(crate) fn load_remote_item_ids(kind: &str) -> Result<HashSet<String>, NightingaleError> {
+pub(crate) fn load_remote_item_ids(
+    source_id: &str,
+    kind: &str,
+) -> Result<HashSet<String>, NightingaleError> {
     with_conn(|conn| {
         let ids = songs::table
+            .filter(songs::source_id.eq(source_id))
             .filter(json_extract_text(songs::payload, "$.origin.kind").eq(kind))
             .select(json_extract_text(songs::payload, "$.origin.item_id"))
             .load::<Option<String>>(conn)?;
@@ -24,10 +28,12 @@ pub(crate) fn load_remote_item_ids(kind: &str) -> Result<HashSet<String>, Nighti
 }
 
 pub(crate) fn load_remote_cover_tags(
+    source_id: &str,
     kind: &str,
 ) -> Result<HashMap<String, Option<String>>, NightingaleError> {
     with_conn(|conn| {
         let rows = songs::table
+            .filter(songs::source_id.eq(source_id))
             .filter(json_extract_text(songs::payload, "$.origin.kind").eq(kind))
             .select((
                 json_extract_text(songs::payload, "$.origin.item_id"),
@@ -42,6 +48,7 @@ pub(crate) fn load_remote_cover_tags(
 }
 
 pub(crate) fn refresh_remote_cover_for_item<F>(
+    source_id: &str,
     kind: &str,
     item_id: &str,
     fetch: F,
@@ -51,6 +58,7 @@ where
 {
     let song_row = with_conn(|conn| {
         Ok(songs::table
+            .filter(songs::source_id.eq(source_id))
             .filter(json_extract_text(songs::payload, "$.origin.kind").eq(kind))
             .filter(json_extract_text(songs::payload, "$.origin.item_id").eq(item_id))
             .select((songs::file_hash, songs::payload))
@@ -75,17 +83,20 @@ where
 }
 
 pub(crate) fn delete_remote_songs_not_in_item_ids(
+    source_id: &str,
     kind: &str,
     item_ids: &[String],
 ) -> Result<(), NightingaleError> {
     with_conn_mut(|conn| {
-        let matching_kind = json_extract_text(songs::payload, "$.origin.kind").eq(kind);
+        let matching = songs::source_id
+            .eq(source_id)
+            .and(json_extract_text(songs::payload, "$.origin.kind").eq(kind));
         if item_ids.is_empty() {
-            diesel::delete(songs::table.filter(matching_kind)).execute(conn)?;
+            diesel::delete(songs::table.filter(matching)).execute(conn)?;
         } else {
             diesel::delete(
                 songs::table.filter(
-                    matching_kind.and(
+                    matching.and(
                         json_extract_text(songs::payload, "$.origin.item_id").ne_all(item_ids),
                     ),
                 ),

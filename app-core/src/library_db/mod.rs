@@ -34,10 +34,13 @@ mod sql_functions;
 
 pub(crate) use analysis_queue::{
     analysis_queue_clear, analysis_queue_delete, analysis_queue_load_rows,
-    analysis_queue_save_rows, analysis_queue_upsert_row,
+    analysis_queue_prune_orphans, analysis_queue_save_rows, analysis_queue_upsert_row,
 };
 pub(crate) use migrations::rewrite_legacy_jellyfin_paths;
-pub(crate) use playlists::{PlaylistDefinition, PlaylistSongKeyKind, replace_all_playlists};
+pub(crate) use playlists::{
+    PlaylistDefinition, PlaylistSongKeyKind, clear_playlists, delete_playlists_for_source,
+    replace_all_playlists,
+};
 pub(crate) use queries::{
     iter_file_hashes_filtered_analysis_busy, iter_file_hashes_filtered_full_reanalyzable,
     iter_file_hashes_filtered_not_analyzed, iter_file_hashes_filtered_realignable,
@@ -46,9 +49,10 @@ pub(crate) use queries::{
 };
 pub(crate) use rebase::{rebase_song_album_art_cache_paths, rebase_song_album_art_paths};
 pub(crate) use songs::{
-    append_songs_for_scan, delete_songs_not_in_paths, load_all_songs, load_song_by_hash,
+    append_songs_for_scan, backfill_source_ids, count_songs, delete_songs_for_source,
+    delete_songs_not_in_paths, load_all_songs, load_song_by_hash, load_song_by_hash_and_source,
     load_song_path_strings, load_songs_by_hashes, read_library_meta, rekey_song,
-    replace_all_songs_sorted, update_library_meta, update_song_fields,
+    replace_all_songs_sorted, update_library_meta, update_song_fields, update_source_scan_meta,
 };
 
 /// Incremented at the start of each `start_scan` so in-flight scan threads stop writing

@@ -32,7 +32,7 @@ use ts_rs::TS;
 
 use crate::config::{AppConfig, LibrarySource};
 use crate::library_db;
-use crate::source::{StreamResponse, active_source};
+use crate::source::{StreamResponse, source_for_song};
 
 /// What the renderer needs to talk to the local media server. The session
 /// token is unguessable per-process so a webpage / co-tenant process cannot
@@ -244,9 +244,15 @@ pub fn local_media_roots() -> Vec<PathBuf> {
         crate::cache::videos_dir(),
     ];
     // Folder-library songs are streamed from wherever they were scanned.
-    if let Some(LibrarySource::Folder { path }) = config.library_source.as_ref() {
-        roots.push(path.clone());
-    }
+    roots.extend(
+        config
+            .library_sources
+            .iter()
+            .filter_map(|entry| match &entry.source {
+                LibrarySource::Folder { path } => Some(path.clone()),
+                _ => None,
+            }),
+    );
     roots
 }
 
@@ -273,12 +279,13 @@ pub fn is_cover_art_path(input: &Path) -> bool {
         return true;
     }
 
-    match AppConfig::load().library_source {
-        Some(LibrarySource::Folder { path }) => {
-            std::fs::canonicalize(path).is_ok_and(|root| canonical.starts_with(root))
-        }
-        _ => false,
-    }
+    AppConfig::load().library_sources.iter().any(|entry| {
+        matches!(
+            &entry.source,
+            LibrarySource::Folder { path }
+                if std::fs::canonicalize(path).is_ok_and(|root| canonical.starts_with(root))
+        )
+    })
 }
 
 fn serve_file(request: Request, file_path: &Path) {
@@ -576,15 +583,11 @@ fn handle_remote_song(request: Request, file_hash: &str) {
         }
     };
 
-    let source = match active_source() {
-        Ok(Some(s)) => s,
-        Ok(None) => {
-            let _ = request.respond(with_cors(not_found("no library source configured")));
-            return;
-        }
-        Err(e) => {
-            warn!("[media_server] active source resolution failed: {e}");
-            let _ = request.respond(with_cors(server_error("active source")));
+    let source = match source_for_song(&song) {
+        Ok(source) => source,
+        Err(error) => {
+            warn!("[media_server] source resolution failed: {error}");
+            let _ = request.respond(with_cors(not_found("source not configured")));
             return;
         }
     };

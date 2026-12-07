@@ -18,16 +18,16 @@ import { LeaderboardsDialog } from '@/features/profiles/components/leaderboards'
 import { SelectProfileDialog } from '@/features/profiles/components/select';
 import { Setup } from '@/features/setup/components/setup';
 import { useShouldRunSetup } from '@/features/setup/hooks/use-should-run-setup';
+import { FolderConnectDialog } from '@/features/sources/components/folder-connect';
 import { JellyfinConnectDialog } from '@/features/sources/components/jellyfin-connect';
 import { NavidromeConnectDialog } from '@/features/sources/components/navidrome-connect';
 import { PlexConnectDialog } from '@/features/sources/components/plex-connect';
-import { FolderSourceConfirmDialog } from '@/features/sources/components/source-change-warning';
 import { UpdateDialog } from '@/features/updates/components';
 import { SidebarInset } from '@/shared/components/ui/sidebar';
 
 const SourceDialogs = ({ mode }: { mode: DialogMode }) => (
   <>
-    {mode === 'folder-source-confirm' && <FolderSourceConfirmDialog />}
+    {mode === 'folder-connect' && <FolderConnectDialog />}
     {mode === 'jellyfin-connect' && <JellyfinConnectDialog />}
     {mode === 'navidrome-connect' && <NavidromeConnectDialog />}
     {mode === 'plex-connect' && <PlexConnectDialog />}

@@ -2,9 +2,9 @@
 title: Library Sources
 ---
 
-Nightingale can build your karaoke library from a local folder, Plex Media Server, Jellyfin, or Navidrome. Use the **Library** buttons in the sidebar to choose one.
+Nightingale can build your karaoke library from a local folder, Plex Media Server, Jellyfin, or Navidrome. Use the **Library** buttons in the sidebar to add sources; every configured source is scanned into one library.
 
-Only one source is active at a time. You can switch later without losing already-analyzed songs that point to the same audio.
+You can combine a folder with Plex, Jellyfin, and Navidrome. Each source button shows a status dot when connected; remote sources turn red when their server is offline. When more than one source is connected, the library gets a source filter in the toolbar, a source column in the table, and a source line on each card, so duplicate audio from two libraries stays visible as two entries and is easy to tell apart.
 
 | Source | Best for | Supports video? | What you enter |
 |---|---|---:|---|
@@ -77,11 +77,13 @@ Playlist order is preserved. Relative paths in folder playlists are resolved fro
 
 Nightingale uses playlists for navigation only; creating or editing playlists remains in Plex, Jellyfin, Navidrome, or your playlist-file editor.
 
-## Switching sources
+## Switching and disconnecting sources
 
-Connect a different source whenever you want to change libraries. Nightingale rescans and shows songs from the new source.
+Click a connected source button to reopen its connect form. Connecting a different server or folder for the same source type replaces the current one; adding a different type keeps the existing sources.
 
-Your analysis cache stays on disk. If you return to a source later, songs with the same audio can reuse existing stems, lyrics, and other analysis files.
+The connect form has a **Disconnect** button in its bottom row. It expands the warning in the same dialog instead of opening another modal. Removing a source deletes its songs from the library. Analysis files already cached for their audio stay on disk, but the library's analyzed state and edits for those songs may be lost.
+
+Your analysis cache is keyed by audio content, so the same song from two sources can reuse existing stems, lyrics, and other analysis files. The two library entries remain separate, including their metadata and source badge.
 
 ## Sharing a cache between machines
 

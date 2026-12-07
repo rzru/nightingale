@@ -27,21 +27,31 @@ pub(crate) enum PlaylistSongKeyKind<'a> {
 /// Atomically replace playlist navigation data for the active library source.
 /// Entries not present in the scanned song catalogue are ignored.
 pub(crate) fn replace_all_playlists(
+    source_id: &str,
     definitions: &[PlaylistDefinition],
     key_kind: PlaylistSongKeyKind<'_>,
 ) -> Result<(), NightingaleError> {
     with_conn_mut(|conn| {
         conn.transaction::<_, NightingaleError, _>(|conn| {
-            diesel::delete(playlists::table).execute(conn)?;
+            diesel::delete(
+                playlists::table.filter(
+                    playlists::source_id
+                        .eq(source_id)
+                        .or(playlists::source_id.eq("")),
+                ),
+            )
+            .execute(conn)?;
 
             for playlist in definitions {
                 if playlist.id.is_empty() || playlist.name.trim().is_empty() {
                     continue;
                 }
+                let playlist_id = format!("{source_id}:{}", playlist.id);
                 diesel::insert_into(playlists::table)
                     .values((
-                        playlists::id.eq(&playlist.id),
+                        playlists::id.eq(&playlist_id),
                         playlists::name.eq(playlist.name.trim()),
+                        playlists::source_id.eq(source_id),
                     ))
                     .execute(conn)?;
 
@@ -49,11 +59,13 @@ pub(crate) fn replace_all_playlists(
                 for (position, key) in playlist.song_keys.iter().enumerate() {
                     let song_id = match key_kind {
                         PlaylistSongKeyKind::LocalPath => songs::table
+                            .filter(songs::source_id.eq(source_id))
                             .filter(songs::path.eq(key))
                             .select(songs::id)
                             .first::<i64>(conn)
                             .optional()?,
                         PlaylistSongKeyKind::RemoteItemId { origin_kind } => songs::table
+                            .filter(songs::source_id.eq(source_id))
                             .filter(
                                 json_extract_text(songs::payload, "$.origin.kind").eq(origin_kind),
                             )
@@ -70,7 +82,7 @@ pub(crate) fn replace_all_playlists(
                     }
                     diesel::insert_into(playlist_songs::table)
                         .values((
-                            playlist_songs::playlist_id.eq(&playlist.id),
+                            playlist_songs::playlist_id.eq(&playlist_id),
                             playlist_songs::song_id.eq(song_id),
                             playlist_songs::position.eq(position as i64),
                         ))
@@ -79,5 +91,26 @@ pub(crate) fn replace_all_playlists(
             }
             Ok(())
         })
+    })
+}
+
+pub(crate) fn delete_playlists_for_source(source_id: &str) -> Result<(), NightingaleError> {
+    with_conn_mut(|conn| {
+        diesel::delete(
+            playlists::table.filter(
+                playlists::source_id
+                    .eq(source_id)
+                    .or(playlists::source_id.eq("")),
+            ),
+        )
+        .execute(conn)?;
+        Ok(())
+    })
+}
+
+pub(crate) fn clear_playlists() -> Result<(), NightingaleError> {
+    with_conn_mut(|conn| {
+        diesel::delete(playlists::table).execute(conn)?;
+        Ok(())
     })
 }

@@ -10,6 +10,7 @@ pub enum SongSortColumn {
     Title,
     Artist,
     Album,
+    Source,
     Duration,
     Status,
 }
@@ -47,6 +48,9 @@ pub struct LibraryMenuFilters {
     /// Folder path prefix (ending in a separator) from a folder menu item.
     #[serde(default)]
     pub folder: Option<String>,
+    /// Configured source entry selected in the toolbar source filter.
+    #[serde(default)]
+    pub source_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -54,7 +58,7 @@ pub struct LibraryMenuFilters {
 #[ts(export)]
 pub enum SongTarget {
     Hashes { hashes: Vec<String> },
-    Filter { filters: LibraryMenuFilters },
+    Filter { filters: Box<LibraryMenuFilters> },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

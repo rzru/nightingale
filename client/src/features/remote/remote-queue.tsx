@@ -49,6 +49,7 @@ const REMOTE_FILTERS: LibraryMenuFilters = {
   transcript_source: null,
   search: null,
   folder: null,
+  source_id: null,
 };
 const PAGE_SIZE = 25;
 const MIN_SEARCH_LENGTH = 2;

@@ -527,6 +527,7 @@ pub(crate) fn build_usdx_song(path: &Path, cache: &CacheDir) -> Result<Song, Nig
     let song = Song {
         path: path.to_path_buf(),
         file_hash,
+        source_id: None,
         title: file.title.clone(),
         artist: file.artist.clone(),
         album,
