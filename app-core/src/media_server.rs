@@ -478,6 +478,7 @@ fn mime_for_path(path: &Path) -> &'static str {
         "ogg" | "oga" | "opus" => "audio/ogg",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
+        "aiff" | "aif" => "audio/aiff",
         "flac" => "audio/flac",
         "m4a" | "aac" => "audio/mp4",
         "mp4" => "video/mp4",
