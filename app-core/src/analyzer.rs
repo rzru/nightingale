@@ -1024,7 +1024,7 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
                 *guard = None;
                 return;
             }
-            Ok(SongResult::Oom) => {
+            Ok(SongResult::Oom(msg)) => {
                 warn!("[analyzer] CUDA OOM, killing server to free GPU memory");
                 *guard = None;
 
@@ -1034,7 +1034,7 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
                     update_queue_status(file_hash, QueuedStatus::Analyzing(0));
                     continue;
                 }
-                update_queue_status(file_hash, QueuedStatus::Failed("CUDA out of memory".into()));
+                update_queue_status(file_hash, QueuedStatus::Failed(msg));
                 return;
             }
             Ok(SongResult::Error(msg)) => {
@@ -1194,7 +1194,7 @@ fn run_key_pass(
             Ok(SongResult::Cancelled) => {
                 return Err(NightingaleError::Other("key detection cancelled".into()));
             }
-            Ok(SongResult::Oom) | Err(_) => {
+            Ok(SongResult::Oom(_)) | Err(_) => {
                 *guard = None;
                 if !retried {
                     retried = true;
@@ -1269,7 +1269,7 @@ fn prepare_audio_for_analysis(
 enum SongResult {
     Done,
     Cancelled,
-    Oom,
+    Oom(String),
     Error(String),
 }
 
@@ -1351,15 +1351,14 @@ fn send_and_monitor(
             }
             ServerEvent::Done => return Ok(SongResult::Done),
             ServerEvent::Error { kind, msg } => {
-                let kind_s = kind.as_deref().unwrap_or("generic");
-                if kind_s == "oom" {
-                    return Ok(SongResult::Oom);
-                }
                 let msg = if msg.is_empty() {
                     "Unknown error".to_string()
                 } else {
                     msg
                 };
+                if kind.as_deref() == Some("oom") {
+                    return Ok(SongResult::Oom(msg));
+                }
                 return Ok(SongResult::Error(msg));
             }
             ServerEvent::Unknown => {

@@ -1,12 +1,12 @@
 """Stem separation: lead vocals + instrumental."""
 
 import os
-import subprocess
 
 import numpy as np
 import soundfile as sf
 import torch
 
+from audio import run_ffmpeg
 from gpu import gpu_model
 from whisper_compat import progress
 
@@ -25,11 +25,7 @@ def _ensure_wav(audio_path: str, work_dir: str) -> str:
     if audio_path.lower().endswith(".wav"):
         return audio_path
     wav_path = os.path.join(work_dir, "input.wav")
-    ffmpeg = os.environ.get("FFMPEG_PATH", "ffmpeg")
-    subprocess.run(
-        [ffmpeg, "-y", "-i", audio_path, "-ar", "44100", "-ac", "2", "-v", "error", wav_path],
-        check=True,
-    )
+    run_ffmpeg(["-y", "-i", audio_path, "-ar", "44100", "-ac", "2", wav_path], "Audio decode")
     return wav_path
 
 

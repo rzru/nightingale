@@ -2,9 +2,9 @@
 
 import json
 import os
-import subprocess
 import tempfile
 
+from audio import run_ffmpeg
 from gpu import hard_free_gpu, log_vram
 from whisper_compat import progress
 from key_detect import detect_key
@@ -13,15 +13,8 @@ from transcribe import transcribe_vocals
 from align import align_lyrics
 
 
-def ffmpeg_bin():
-    return os.environ.get("FFMPEG_PATH", "ffmpeg")
-
-
 def convert_to_mp3(src, dest_mp3):
-    subprocess.run(
-        [ffmpeg_bin(), "-y", "-i", src, "-c:a", "libmp3lame", "-q:a", "2", "-v", "error", dest_mp3],
-        check=True,
-    )
+    run_ffmpeg(["-y", "-i", src, "-c:a", "libmp3lame", "-q:a", "2", dest_mp3], "MP3 conversion")
     if os.path.isfile(dest_mp3):
         os.remove(src)
 
@@ -55,10 +48,7 @@ def sanitize_key(key):
 
 
 def copy_stem(src, dest):
-    subprocess.run(
-        [ffmpeg_bin(), "-y", "-i", src, "-c:a", "copy", "-v", "error", dest],
-        check=True,
-    )
+    run_ffmpeg(["-y", "-i", src, "-c:a", "copy", dest], "Stem copy")
 
 
 def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key, tempo, free_gpu_fn=None):

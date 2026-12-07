@@ -1,6 +1,26 @@
 """Audio analysis utilities: vocal region detection, silence splitting, normalization."""
 
+import os
+import subprocess
+
 import numpy as np
+
+MAX_FFMPEG_STDERR_CHARS = 1500
+
+
+def run_ffmpeg(args, what):
+    """Run ffmpeg and raise with its stderr so the failure reaches the analysis log."""
+    proc = subprocess.run(
+        [os.environ.get("FFMPEG_PATH", "ffmpeg"), "-v", "error", *args],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or "").strip()[-MAX_FFMPEG_STDERR_CHARS:]
+        raise RuntimeError(
+            f"{what} failed (ffmpeg exit {proc.returncode})" + (f":\n{detail}" if detail else "")
+        )
+
 
 ALIGNMENT_SAMPLE_RATE = 16000
 """The sample rate (Hz) the analyzer's alignment side runs at throughout --
