@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use clap::Parser;
 use server::{AppState, EventBus};
-use tracing_subscriber::EnvFilter;
+
+mod logging;
 
 #[derive(Debug, Parser)]
 #[command(name = "server", about = "Nightingale self-hosted web server.")]
@@ -51,12 +52,7 @@ async fn main() -> Result<(), String> {
 
     let _ = dotenvy_quiet();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,server=info")),
-        )
-        .init();
+    logging::init();
 
     if let Err(e) = app_core::startup() {
         tracing::error!("startup failed: {e}");

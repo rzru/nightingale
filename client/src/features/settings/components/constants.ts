@@ -8,7 +8,7 @@ import type { AppConfig } from '@/types/AppConfig';
 
 export { PLAYBACK_SCALE_MAX, PLAYBACK_SCALE_MIN } from '@/features/playback/lib/display-scale';
 
-export type SettingsTab = 'general' | 'playback' | 'analysis';
+export type SettingsTab = 'general' | 'playback' | 'analysis' | 'log';
 export type SettingsOption = {
   value: string;
   label: TranslationKey;
@@ -19,6 +19,7 @@ export const SETTINGS_TABS: { value: SettingsTab; label: TranslationKey }[] = [
   { value: 'general', label: 'settings.constants.general' },
   { value: 'playback', label: 'settings.constants.playback' },
   { value: 'analysis', label: 'settings.constants.analysis' },
+  { value: 'log', label: 'settings.constants.log' },
 ];
 
 export const SEPARATORS: SettingsOption[] = [
@@ -214,14 +215,19 @@ export function getSettingsStops(
   isParakeet: boolean,
   hasMultiChannelInput: boolean,
 ) {
+  const tabs = SETTINGS_TABS.length;
+
   if (tab === 'general') {
-    return [3, 2, 2, hasMultiChannelInput ? 2 : 1, 1, 2, 2, 2];
+    return [tabs, 2, 2, hasMultiChannelInput ? 2 : 1, 1, 2, 2, 2];
   }
   if (tab === 'playback') {
-    return [3, 2, 1, 1, 1, 1, 1, 1, 2, 2];
+    return [tabs, 2, 1, 1, 1, 1, 1, 1, 2, 2];
+  }
+  if (tab === 'log') {
+    return [tabs, 2];
   }
 
   return isParakeet
-    ? [3, 1, 1, 1, 2, 1, NUMBER_PICKER_SIZE, 2]
-    : [3, 1, 1, 1, NUMBER_PICKER_SIZE, 1, 2, 1, NUMBER_PICKER_SIZE, 2];
+    ? [tabs, 1, 1, 1, 2, 1, NUMBER_PICKER_SIZE, 2]
+    : [tabs, 1, 1, 1, NUMBER_PICKER_SIZE, 1, 2, 1, NUMBER_PICKER_SIZE, 2];
 }

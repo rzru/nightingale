@@ -163,7 +163,10 @@ export function useSettingsNavigation({
       if (tab === 'general') {
         return adjustGeneral();
       }
-      return tab === 'playback' ? adjustPlayback() : adjustAnalysis();
+      if (tab === 'playback') {
+        return adjustPlayback();
+      }
+      return tab === 'analysis' ? adjustAnalysis() : false;
     },
   });
 

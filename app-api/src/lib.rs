@@ -1,6 +1,7 @@
 mod vendor;
 
 use std::{
+    io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -367,6 +368,7 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             app_core::clear_videos();
             Ok(Value::Null)
         }
+        "read_log" => Ok(Value::String(read_log_tail())),
 
         // ── Profile ──────────────────────────────────────────────────────
         "load_profiles" => Ok(serde_json::to_value(ProfileStore::load()).map_err(serde_err)?),
@@ -891,6 +893,37 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             message: format!("unknown command {name}"),
         }),
     }
+}
+
+fn read_log_tail() -> String {
+    const MAX_BYTES: u64 = 64 * 1024;
+
+    let path = app_core::default_nightingale_dir().join("nightingale.log");
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return String::new();
+    };
+
+    let len = file.metadata().map(|meta| meta.len()).unwrap_or(0);
+    if len > MAX_BYTES && file.seek(SeekFrom::Start(len - MAX_BYTES)).is_err() {
+        return String::new();
+    }
+
+    let mut bytes = Vec::new();
+    if file.read_to_end(&mut bytes).is_err() {
+        return String::new();
+    }
+
+    let text = String::from_utf8_lossy(&bytes);
+    // Drop the partial first line of a tail read and a line still being written.
+    let text = if len > MAX_BYTES {
+        text.split_once('\n').map_or("", |(_, rest)| rest)
+    } else {
+        &text
+    };
+
+    text.rfind('\n')
+        .map_or(text, |end| &text[..=end])
+        .to_string()
 }
 
 fn serde_err(e: serde_json::Error) -> ApiError {

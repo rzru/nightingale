@@ -1,6 +1,7 @@
 export const CONFIG = ['config'];
 export const ANALYZER_SETUP_REFRESH = ['analyzer-setup-refresh'];
 export const CACHE_STATS = ['cache-stats'];
+export const LOG = ['log'];
 export const PROFILES = ['profiles'];
 export const PLAYBACK_QUEUE = ['playback-queue'];
 export const PLAYBACK_STATUS = ['playback-status'];
