@@ -1,5 +1,5 @@
-import { Grid2X2Icon, ListIcon, ListMusicIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { Grid2X2Icon, ListIcon, ListMusicIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
@@ -41,6 +41,7 @@ export const LibraryToolbar = ({
   isSavingView,
 }: LibraryToolbarProps) => {
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const inputRef = useRef<HTMLInputElement>(null);
   const { search, setSearch } = useSearch();
   const { status, transcript_source, setLibraryFilter } = useLibraryFilter();
   const { focus } = useMenuFocus();
@@ -50,22 +51,54 @@ export const LibraryToolbar = ({
     focus.actionsFocused &&
     focus.actionsIndex === index;
 
+  // The field is uncontrolled so typing never waits on the debounce, but a
+  // reset of `search` from elsewhere (picking a new source) still has to clear it.
+  useEffect(() => {
+    if (search !== '' || inputRef.current === null) {
+      return;
+    }
+    clearTimeout(timerRef.current);
+    inputRef.current.value = '';
+  }, [search]);
+
   const handleChange = (value: string) => {
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setSearch(value), DEBOUNCE_MS);
+  };
+
+  const handleClear = () => {
+    clearTimeout(timerRef.current);
+    if (inputRef.current !== null) {
+      inputRef.current.value = '';
+    }
+    setSearch('');
+    inputRef.current?.focus();
   };
 
   return (
     <div className="grid w-full grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto]">
       <div className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-3 2xl:col-span-1">
         <SidebarTrigger variant="outline" size="icon" className="shrink-0 md:hidden" />
-        <Input
-          defaultValue={search}
-          onChange={({ target: { value } }) => handleChange(value)}
-          className="min-w-0 flex-1"
-          placeholder={t('library.libraryToolbar.searchSongs')}
-          aria-label={t('library.libraryToolbar.searchSongs')}
-        />
+        <div className="relative min-w-0 flex-1">
+          <Input
+            ref={inputRef}
+            defaultValue={search}
+            onChange={({ target: { value } }) => handleChange(value)}
+            className="peer pr-7"
+            placeholder={t('library.libraryToolbar.searchSongs')}
+            aria-label={t('library.libraryToolbar.searchSongs')}
+          />
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="absolute top-1/2 right-1 -translate-y-1/2 peer-placeholder-shown:invisible"
+            onClick={handleClear}
+            aria-label={t('remote.queue.clearSearch')}
+            title={t('remote.queue.clearSearch')}
+          >
+            <XIcon />
+          </Button>
+        </div>
       </div>
       <SourceFilter focused={isActionFocused(4)} />
       <Select
