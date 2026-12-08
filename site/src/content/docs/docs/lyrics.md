@@ -61,6 +61,10 @@ Notes:
 - **Length** — the model handles up to ~5 minutes of audio per pass. The Whisper path aligns each segment against its own slice, so full songs are fine; a single over-long lyrics pass falls back to wav2vec2.
 - **Safety** — any failure (unsupported language, over-length audio, OOM after a CPU retry, load error) falls back to WhisperX. The model weights (~1.8 GB) download on first use. Does not affect the Parakeet native-timestamp path.
 
+### Wav2Vec2-BERT two-pass (experimental)
+
+Splits each song at natural pauses and aligns every chunk with a second model, then re-times the result before assembling word and line timings. Songs without a safe pause structure, or chunks the model is not confident about, keep the usual WhisperX timing. It is aimed at English songs and adds processing time because each song makes two alignment passes.
+
 ## Language Support
 
 The language is auto-detected from the audio. You can override it per song from the song-list controls. Nightingale includes Noto Sans CJK fonts for Chinese, Cantonese, Japanese, and Korean lyrics.

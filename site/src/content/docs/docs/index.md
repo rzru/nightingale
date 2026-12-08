@@ -25,13 +25,14 @@ Ships as a single binary. No manual installation of Python, ffmpeg, or ML models
 - **Local Multiplayer** — two to four singers with separate microphones, profiles, live scores, and ranked results
 - **Queue From Your Phone** — scan a QR code and manage the queue and playback from any phone on the same network
 - **Song Bundles (.nge)** — one file that carries stems, lyrics, cover, and video, ready to play or export
-- **Interface Languages** — English, German, and Simplified Chinese, following the system language by default
+- **Interface Languages** — English, German, French, and Simplified Chinese, following the system language by default
 - **Key & Tempo Shifts** — adjust analyzed songs to better fit your voice
 - **Profiles** — per-player score tracking
 - **Video Files** — use video files with synchronized background playback
 - **Audio-Reactive Backgrounds** — 10 GPU shaders that react to your mic, 5 Pixabay video flavors, source-video for video files
 - **Song Browser + Bulk Tools** — switch between table and artwork-grid views, sort the table by multiple columns, and run analysis, metadata refresh, realignment, or cache actions across the current filtered list
-- **Sidebar Filters + Playlists** — combine search with artist, album, playlist, analysis-status, and lyric-source filters, and browse existing folder/Plex/Jellyfin/Navidrome playlists
+- **Sidebar Filters + Playlists** — combine search with artist, album, genre, source, playlist, analysis-status, and lyric-source filters, and browse existing folder/Plex/Jellyfin/Navidrome playlists
+- **Multiple Sources at Once** — combine a local folder with Plex, Jellyfin, and Navidrome, and keep duplicate audio from different libraries visible as separate entries
 - **Playback Queue + Session Mode** — build a set list, manage what plays next, and keep the menu available while playback runs in a dedicated window or browser tab
 - **Custom Playback Layout** — place lyrics at the top, center, or bottom and left, center, or right; scale lyrics and the pitch graph independently from 50–250%
 - **Mic Monitoring + Setup Tests** — optional live mic monitoring with adjustable gain (0–200%), latency calibration, recording/playback testing, and Windows ASIO support

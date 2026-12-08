@@ -11,7 +11,7 @@ GitHub Release body. If a section is missing the release is still created
 with a fallback body, but ideally every tagged version has its own entry
 below.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-08
 
 ### Features
 

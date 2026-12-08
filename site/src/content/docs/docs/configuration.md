@@ -46,12 +46,12 @@ Toggle between dark and light themes from the sidebar. The theme preference is s
 
 ## Notable Settings
 
-`config.json` is written by the app — you'll usually change these from **Settings** rather than by editing the file directly. Settings are grouped into **General**, **Playback**, and **Analysis** tabs. A few keys worth knowing:
+`config.json` is written by the app — you'll usually change these from **Settings** rather than by editing the file directly. Settings are grouped into **General**, **Playback**, **Analysis**, and **Log** tabs. A few keys worth knowing:
 
 | Key | Purpose |
 |---|---|
 | `asr_engine` | Selects the transcription engine. `whisper` (default) or `parakeet`. See [Lyrics & Transcription](/docs/lyrics/#choosing-the-asr-engine). |
-| `align_backend` | Forced-alignment backend. `whisperx` (default, Python Viterbi), `ctc` (torchaudio `forced_align` C++/CUDA kernel; faster), or `qwen` (Qwen3-ForcedAligner-0.6B; 11 languages incl. CJK, runs on CUDA/MPS/CPU). All non-default backends fall back to WhisperX on error or unsupported input. See [Lyrics & Transcription](/docs/lyrics/#choosing-the-forced-alignment-backend). |
+| `align_backend` | Forced-alignment backend. `whisperx` (default, Python Viterbi), `ctc` (torchaudio `forced_align` C++/CUDA kernel; faster), `qwen` (Qwen3-ForcedAligner-0.6B; 11 languages incl. CJK, runs on CUDA/MPS/CPU), or `wav2vec2_bert_2pass` (two-pass alignment that splits songs at natural pauses). All non-default backends fall back to WhisperX on error or unsupported input. See [Lyrics & Transcription](/docs/lyrics/#choosing-the-forced-alignment-backend). |
 | `separator` | Stem separation model: `karaoke` (UVR, default) or `demucs`. |
 | `vocal_detection_threshold_pct` | RMS threshold (fraction of the loudest window, `0.0`–`1.0`, default `0.15`) that marks where vocals start and end. Lower values keep more quiet intros/outros and soft singing; higher values trim more silence. Shown in Settings as **Vocal detection sensitivity** (0–60%). |
 | `whisper_model` | Whisper model size: `large-v3` (default), `large-v3-turbo`, `medium`, `small`, `base`, `tiny`. Ignored when `asr_engine` is `parakeet`. |
@@ -75,9 +75,13 @@ Toggle between dark and light themes from the sidebar. The theme preference is s
 | `multiplayer_players` | Last singer lineup (profile, color, microphone) reused as the starting point for multiplayer and queue playback. |
 | `multiplayer_combine_multi_channel` | When `true`, a multi-channel interface is offered as one device per channel instead of a single combined input. |
 
+## Logs
+
+The **Log** tab in Settings shows the application log live, refreshing as Nightingale works, so a failed analysis or unexpected error can be inspected without leaving the app. Entries are also written to `nightingale.log` in the config folder. In self-hosted mode the log file lives in the data folder instead.
+
 ## Languages
 
-Nightingale ships with English, German, and Simplified Chinese, and picks the system language on first launch. Change it in **Settings → General → Interface language**; **System default** follows the operating system (and later changes to it) instead of pinning a language.
+Nightingale ships with English, German, French, and Simplified Chinese, and picks the system language on first launch. Change it in **Settings → General → Interface language**; **System default** follows the operating system (and later changes to it) instead of pinning a language.
 
 The choice travels with your settings, so the playback window and any self-hosted browser session read the same language. Songs' own metadata, lyrics, and analysis are never translated — only the interface around them.
 

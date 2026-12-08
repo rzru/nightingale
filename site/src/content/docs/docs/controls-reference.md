@@ -29,10 +29,13 @@ While a song is playing:
 - **N**: Switch to the next available microphone during solo playback
 - **R**: Toggle mic monitoring (live monitor during playback)
 - **F11**: Toggle fullscreen
+- **HUD chevron**: Expand the playback controls, hide them, or return to the compact row (also works by touch)
+
+The playback HUD shows live guide-vocal volume, master volume, microphone, monitoring, background theme, and video flavor. While a song plays, Nightingale keeps the screen awake where the browser supports the Wake Lock API.
 
 ## Song List and Details Controls
 
-Use the song-list toolbar to switch between table and grid views, filter by analysis status or lyric source, open bulk actions, and open the playback queue. Select a row or card to open its details sidebar before playback.
+Use the song-list toolbar to switch between table and grid views, filter by analysis status, lyric source, or library source, open bulk actions, and open the playback queue. Sidebar filters cover artist, album, and genre. Select a row or card to open its details sidebar before playback.
 
 Each row and card also has a quick-action button, and right-clicking it opens a menu: analyze an unanalyzed song or jump straight to providing lyrics, add a song to the top or bottom of the queue, or play it solo or in multiplayer without opening the sidebar first.
 

@@ -10,10 +10,15 @@ The initial setup downloads Python, PyTorch, ML models, and video backgrounds. O
 
 If song analysis fails:
 
-1. Check the error message in the UI for details
-2. Ensure you have enough disk space (~5 GB for models and cache)
-3. Try selecting **Re-run Setup** from the sidebar actions menu to reset the vendor environment
-4. GPU memory errors may occur with very long songs — CPU fallback will be used automatically
+1. Click the failed analysis badge to open the analyzer's own failure log — FFmpeg output, memory errors, and tracebacks are kept instead of a generic message — and copy it if you need to share it
+2. Check **Settings → Log** for the live application log around the failure
+3. Ensure you have enough disk space (~5 GB for models and cache)
+4. Try selecting **Re-run Setup** from the sidebar actions menu to reset the vendor environment
+5. GPU memory errors may occur with very long songs — CPU fallback will be used automatically
+
+## App Seems Stuck or an Error Disappears
+
+Open **Settings → Log** to watch the application log live while you reproduce the problem. The same entries are written to `nightingale.log` in the config folder (`nightingale.log` in the data folder for self-hosted installs). A failed analysis also keeps its own log behind the failure badge in the song list.
 
 ## No Sound
 

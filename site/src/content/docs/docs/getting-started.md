@@ -53,11 +53,11 @@ This process takes a few minutes and shows a progress screen. After setup comple
 
 ## Adding Music
 
-When prompted, select your music folder. Nightingale scans it for supported audio and video files. You can change this folder later from the sidebar actions menu.
+When prompted, select your music folder. Nightingale scans it for supported audio and video files. You can change this folder later from the sidebar actions menu, and you can add Plex, Jellyfin, or Navidrome as additional sources alongside it. See [Library Sources](/docs/library-sources/).
 
 ## Browsing and Playing Songs
 
-Use the song-list toolbar to switch between a compact table and an artwork grid. Search combines with sidebar selections and the toolbar's analysis-status and lyric-source filters, so you can narrow the library without losing context.
+Use the song-list toolbar to switch between a compact table and an artwork grid. Search combines with sidebar selections (artist, album, and genre) and the toolbar's analysis-status, lyric-source, and source filters, so you can narrow the library without losing context.
 
 Select a song to open its details sidebar before playback. From there you can review the cover, metadata, and analysis state; adjust key and tempo; edit or provide lyrics; run analysis actions; play immediately; start [multiplayer](/docs/multiplayer/); or add the song to the playback queue.
 
@@ -109,4 +109,4 @@ If the macOS or Windows dialog reports an error, see [Troubleshooting → Update
 
 ## Force Re-setup
 
-If something goes wrong with setup or dependencies, open the sidebar actions menu and select **Re-run Setup**. If you only need to move cache/models/videos/vendor files, use Settings so Nightingale migrates existing contents and avoids stale paths.
+Existing installs show a small hint on **Re-run Setup** until setup is run again, so it can pick up updated analysis dependencies. If something goes wrong with setup or dependencies, open the sidebar actions menu and select **Re-run Setup**. If you only need to move cache/models/videos/vendor files, use Settings so Nightingale migrates existing contents and avoids stale paths.
