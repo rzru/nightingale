@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 /// resolving after a restart.
 pub const REMOTE_PORT: u16 = 64449;
 
-const TOKEN_BYTES: usize = 16;
+const TOKEN_BYTES: usize = 32;
 const QR_QUIET_MODULES: i64 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +44,11 @@ impl RemoteControl {
             .ok()
             .and_then(|raw| serde_json::from_str::<Self>(&raw).ok());
 
+        if std::env::var("NIGHTINGALE_ROTATE_PAIRING_TOKEN").as_deref() == Ok("1") {
+            let control = Self::default();
+            control.save();
+            return control;
+        }
         match stored {
             Some(control) if !control.token.is_empty() => control,
             // Missing, unreadable, or blank: mint one and write it down, so the
