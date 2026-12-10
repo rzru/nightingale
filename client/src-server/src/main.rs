@@ -9,9 +9,15 @@ mod logging;
 #[derive(Debug, Parser)]
 #[command(name = "server", about = "Nightingale self-hosted web server.")]
 struct Args {
-    /// Address to bind the HTTP/WS listener to.
-    #[arg(long, env = "NIGHTINGALE_BIND", default_value = "0.0.0.0:8080")]
+    /// Address to bind the HTTP/WS listener to. Non-loopback listeners require
+    /// an explicit opt-in because the management API is not authenticated.
+    #[arg(long, env = "NIGHTINGALE_BIND", default_value = "127.0.0.1:8080")]
     bind: SocketAddr,
+
+    /// Explicitly allow an unauthenticated non-loopback listener. Only use
+    /// behind an access-controlled proxy or on an isolated network.
+    #[arg(long, env = "NIGHTINGALE_ALLOW_UNAUTHENTICATED_NETWORK")]
+    allow_unauthenticated_network: bool,
 
     /// Override the data folder. Equivalent to `NIGHTINGALE_DATA_PATH=...`.
     #[arg(long, env = "NIGHTINGALE_DATA_PATH")]
@@ -35,6 +41,9 @@ struct Args {
 #[tokio::main(flavor = "multi_thread")]
 async fn main() -> Result<(), String> {
     let args = Args::parse();
+    if !args.bind.ip().is_loopback() && !args.allow_unauthenticated_network {
+        return Err("Refusing unauthenticated non-loopback listener; configure an access-controlled proxy or explicitly opt in with --allow-unauthenticated-network".into());
+    }
     let data = args
         .data
         .as_deref()
