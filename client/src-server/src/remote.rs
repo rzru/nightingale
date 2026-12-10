@@ -62,11 +62,19 @@ pub(crate) async fn require_token(
             .unwrap_or_default();
     }
 
-    let mut response = next.run(request).await;
+    let secure = request.headers().get("x-forwarded-proto").and_then(|v| v.to_str().ok()) == Some("https");
+    let mut response = if from_query.is_some() && request.uri().path() == "/q" {
+        use axum::response::IntoResponse;
+        axum::response::Redirect::to("/q").into_response()
+    } else {
+        next.run(request).await
+    };
+    response.headers_mut().insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
 
     if from_query.is_some() {
         if let Ok(value) =
-            HeaderValue::from_str(&format!("{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax"))
+            HeaderValue::from_str(&format!("{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{}", if secure { "; Secure" } else { "" }))
         {
             response.headers_mut().append(header::SET_COOKIE, value);
         }
