@@ -63,6 +63,7 @@ async fn run(state: AppState, socket: WebSocket, admin: bool) {
             loop {
                 match events.recv().await {
                     Ok(envelope) => {
+                        if !admin && !guest_event(&envelope.r#type) { continue; }
                         let Ok(text) = serde_json::to_string(&envelope) else {
                             continue;
                         };
@@ -270,4 +271,19 @@ fn apply_patch(state: &mut JukeboxState, patch: JukeboxPatch) {
 
 fn broadcast_jukebox(state: &AppState, snapshot: &JukeboxState) {
     state.events.emit("jukebox", snapshot);
+}
+
+fn guest_event(name: &str) -> bool {
+    matches!(name, "jukebox" | "jukebox.deny" | "playback-queue-changed" | "playback-status-changed" | "playback-progress-changed" | "playback-options-changed" | "playback-control-requested" | "playback-session-changed")
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::guest_event;
+    #[test]
+    fn guest_events_are_allowlisted() {
+        assert!(guest_event("playback-queue-changed"));
+        assert!(!guest_event("config-changed"));
+        assert!(!guest_event("unknown"));
+    }
 }
