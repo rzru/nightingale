@@ -52,7 +52,7 @@ pub fn remote_router(state: AppState) -> Router {
         .route("/", get(|| async { axum::response::Redirect::to("/q") }))
         .route("/api/cmd/:name", post(commands::handle_remote_cmd))
         .route("/api/asset", get(media::handle_remote_asset))
-        .route("/ws", any(ws::handle_upgrade))
+        .route("/ws", any(ws::handle_guest_upgrade))
         .fallback(static_files::handle)
         .layer(middleware::from_fn_with_state(
             state.clone(),
