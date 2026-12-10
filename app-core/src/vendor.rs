@@ -270,12 +270,23 @@ pub fn run_vendor_setup(
 
 // ─── Download helpers ───────────────────────────────────────────────
 
-fn download_to_file(url: &str, dest: &Path) -> Result<(), String> {
+fn download_to_file(url: &str, dest: &Path, expected: &str) -> Result<(), String> {
+    if !url.starts_with("https://") { return Err("Vendor downloads require HTTPS".into()); }
+    if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Expected a trusted 64-character BLAKE3 digest".into());
+    }
     let resp = ureq::get(url).call().map_err(|e| e.to_string())?;
     let mut body = resp.into_body();
     let mut reader = body.as_reader();
     let mut file = std::fs::File::create(dest).map_err(|e| e.to_string())?;
     std::io::copy(&mut reader, &mut file).map_err(|e| e.to_string())?;
+    drop(file);
+    let mut file = std::fs::File::open(dest).map_err(|e| e.to_string())?;
+    let mut hasher = blake3::Hasher::new();
+    std::io::copy(&mut file, &mut hasher).map_err(|e| e.to_string())?;
+    if !hasher.finalize().to_hex().as_str().eq_ignore_ascii_case(expected) {
+        return Err("Vendor archive digest mismatch; refusing extraction".into());
+    }
     Ok(())
 }
 
@@ -387,7 +398,8 @@ pub fn step_download_ffmpeg() -> Result<(), String> {
         return Ok(());
     }
 
-    let url = ffmpeg_download_url()?;
+    let url = std::env::var("NIGHTINGALE_FFMPEG_URL").unwrap_or(ffmpeg_download_url()?.to_owned());
+    let expected = std::env::var("NIGHTINGALE_FFMPEG_BLAKE3").map_err(|_| "Set NIGHTINGALE_FFMPEG_BLAKE3 to a trusted archive digest before installing FFmpeg")?;
 
     let tmp_dir = vendor_dir().join("_tmp_ffmpeg");
     let _ = std::fs::create_dir_all(&tmp_dir);
@@ -400,7 +412,7 @@ pub fn step_download_ffmpeg() -> Result<(), String> {
     let archive = tmp_dir.join(format!("ffmpeg.{ext}"));
 
     let result: Result<(), String> = (|| {
-        download_to_file(url, &archive)?;
+        download_to_file(&url, &archive, &expected)?;
 
         extract_archive(&archive, &tmp_dir)?;
 
@@ -452,7 +464,8 @@ pub fn step_download_uv() -> Result<(), String> {
         return Ok(());
     }
 
-    let url = uv_download_url()?;
+    let url = std::env::var("NIGHTINGALE_UV_URL").unwrap_or(uv_download_url()?.to_owned());
+    let expected = std::env::var("NIGHTINGALE_UV_BLAKE3").map_err(|_| "Set NIGHTINGALE_UV_BLAKE3 to a trusted archive digest before installing uv")?;
 
     let tmp_dir = vendor_dir().join("_tmp_uv");
     let _ = std::fs::create_dir_all(&tmp_dir);
@@ -465,7 +478,7 @@ pub fn step_download_uv() -> Result<(), String> {
     let archive = tmp_dir.join(format!("uv.{ext}"));
 
     let result: Result<(), String> = (|| {
-        download_to_file(url, &archive)?;
+        download_to_file(&url, &archive, &expected)?;
         extract_archive(&archive, &tmp_dir)?;
 
         let binary_name = if cfg!(windows) { "uv.exe" } else { "uv" };
