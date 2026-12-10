@@ -17,6 +17,18 @@ pub(crate) async fn handle_upgrade(
     headers: axum::http::HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> impl IntoResponse {
+    upgrade_for_role(state, headers, upgrade, true)
+}
+
+pub(crate) async fn handle_guest_upgrade(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    upgrade: WebSocketUpgrade,
+) -> impl IntoResponse {
+    upgrade_for_role(state, headers, upgrade, false)
+}
+
+fn upgrade_for_role(state: AppState, headers: axum::http::HeaderMap, upgrade: WebSocketUpgrade, admin: bool) -> axum::response::Response {
     use axum::http::StatusCode;
     if let Some(origin) = headers.get("origin") {
         let host = headers.get("host").and_then(|v| v.to_str().ok());
@@ -25,10 +37,10 @@ pub(crate) async fn handle_upgrade(
             return StatusCode::FORBIDDEN.into_response();
         }
     }
-    upgrade.max_message_size(256 * 1024).max_frame_size(256 * 1024).on_upgrade(move |socket| run(state, socket)).into_response()
+    upgrade.max_message_size(256 * 1024).max_frame_size(256 * 1024).on_upgrade(move |socket| run(state, socket, admin)).into_response()
 }
 
-async fn run(state: AppState, socket: WebSocket) {
+async fn run(state: AppState, socket: WebSocket, admin: bool) {
     let client_id = next_client_id();
     tracing::debug!(%client_id, "ws connected");
 
@@ -75,7 +87,7 @@ async fn run(state: AppState, socket: WebSocket) {
             while let Some(msg) = receiver.next().await {
                 let Ok(msg) = msg else { break };
                 if let Message::Text(text) = msg {
-                    handle_client_message(&state, client_id, &text).await;
+                    handle_client_message(&state, client_id, &text, admin).await;
                 } else if let Message::Close(_) = msg {
                     break;
                 }
@@ -149,7 +161,7 @@ struct DenyMessage {
     reason: &'static str,
 }
 
-async fn handle_client_message(state: &AppState, client_id: ClientId, raw: &str) {
+async fn handle_client_message(state: &AppState, client_id: ClientId, raw: &str, admin: bool) {
     let Ok(frame) = serde_json::from_str::<ClientFrame>(raw) else {
         tracing::trace!("dropping malformed ws frame");
         return;
@@ -194,7 +206,7 @@ async fn handle_client_message(state: &AppState, client_id: ClientId, raw: &str)
             let next = state
                 .jukebox
                 .mutate(|s| {
-                    if s.controller.is_none() || force {
+                    if s.controller.is_none() || (force && admin) {
                         s.controller = Some(client_id);
                     }
                     if s.controller != Some(client_id) {
