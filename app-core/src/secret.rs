@@ -72,7 +72,9 @@ pub(crate) fn decrypt_string(value: &str) -> String {
         return String::new();
     }
     let (nonce_bytes, ciphertext) = payload.split_at(12);
-    let key = derive_key();
+    let Some(key) = (if legacy { Some(legacy_key()) } else { derive_key() }) else {
+        return String::new();
+    };
     let cipher = ChaCha20Poly1305::new(Key::from_slice(&key));
     match cipher.decrypt(Nonce::from_slice(nonce_bytes), ciphertext) {
         Ok(plain) => String::from_utf8(plain).unwrap_or_default(),
