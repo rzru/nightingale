@@ -41,7 +41,8 @@ pub(crate) fn encrypt_string(plain: &str) -> String {
     let nonce_bytes: [u8; 12] = rand::random();
     let nonce = Nonce::from_slice(&nonce_bytes);
     let Ok(ciphertext) = cipher.encrypt(nonce, plain.as_bytes()) else {
-        return plain.to_string();
+        tracing::error!("credential encryption failed; refusing plaintext persistence");
+        return String::new();
     };
     let mut payload = Vec::with_capacity(12 + ciphertext.len());
     payload.extend_from_slice(&nonce_bytes);
@@ -171,11 +172,16 @@ fn read_or_create_keyfile() -> std::io::Result<String> {
     let mut bytes = [0u8; 32];
     bytes.iter_mut().for_each(|b| *b = rand::random::<u8>());
     let seed = B64.encode(bytes);
-    std::fs::write(&path, &seed)?;
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
     }
+    let mut file = options.open(&path)?;
+    file.write_all(seed.as_bytes())?;
+    file.sync_all()?;
     Ok(seed)
 }
