@@ -313,6 +313,9 @@ fn parse_range(value: &str, length: u64) -> ByteRange {
             Err(_) => return ByteRange::Full,
         }
     };
+    if end < start {
+        return ByteRange::Unsatisfiable;
+    }
     ByteRange::Partial { start, end }
 }
 
@@ -371,4 +374,19 @@ fn response(status: StatusCode, body: Body) -> Response<Body> {
 
 fn not_found(reason: &str) -> Response<Body> {
     response(StatusCode::NOT_FOUND, Body::from(reason.to_string()))
+}
+
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_reversed_range() {
+        assert!(matches!(parse_range("bytes=9-2", 20), ByteRange::Unsatisfiable));
+    }
+
+    #[test]
+    fn accepts_single_byte_range() {
+        assert!(matches!(parse_range("bytes=9-9", 20), ByteRange::Partial { start: 9, end: 9 }));
+    }
 }
