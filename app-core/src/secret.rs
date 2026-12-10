@@ -6,13 +6,14 @@
 //! against an attacker with code execution as the same user; once they can run
 //! anything they can also read the key.
 //!
-//! Implementation: ChaCha20-Poly1305 AEAD with a 256-bit key derived from
+//! Legacy v1 implementation: ChaCha20-Poly1305 AEAD with a 256-bit key derived from
 //! either the OS machine identifier (`/etc/machine-id`, `IOPlatformUUID`,
 //! `MachineGuid`) or — when none is available — a key file persisted at
 //! `nightingale_dir()/.secret_seed` with `0600` perms. The key is derived via
 //! Blake3's KDF mode with a fixed context string.
 //!
-//! On-disk envelope (a single string): `enc:v1:<base64(nonce(12) || ct(...))>`.
+//! New writes use enc:v2 and a random persisted seed. Legacy v1 remains readable.
+//! On-disk envelope: `enc:v2:<base64(nonce(12) || ct(...))>`.
 //! Anything that doesn't carry the `enc:v1:` prefix is treated as legacy
 //! plaintext on decrypt and re-encrypted on the next save — that's the
 //! migration story.
@@ -28,7 +29,8 @@ use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use crate::cache::default_nightingale_dir;
 
 const KDF_CONTEXT: &str = "nightingale 2026-05 secret-v1";
-const ENVELOPE_PREFIX: &str = "enc:v1:";
+const ENVELOPE_PREFIX: &str = "enc:v2:";
+const LEGACY_PREFIX: &str = "enc:v1:";
 
 /// Encrypt `plain` into the on-disk envelope format. Empty strings round-trip
 /// to empty strings (no envelope wrap — there's nothing to protect).
@@ -36,7 +38,10 @@ pub(crate) fn encrypt_string(plain: &str) -> String {
     if plain.is_empty() {
         return String::new();
     }
-    let key = derive_key();
+    let Some(key) = derive_key() else {
+        tracing::error!("credential key unavailable; refusing plaintext persistence");
+        return String::new();
+    };
     let cipher = ChaCha20Poly1305::new(Key::from_slice(&key));
     let nonce_bytes: [u8; 12] = rand::random();
     let nonce = Nonce::from_slice(&nonce_bytes);
@@ -53,7 +58,11 @@ pub(crate) fn encrypt_string(plain: &str) -> String {
 /// Decrypt an envelope. Strings without the `enc:v1:` prefix pass through
 /// unchanged so we can migrate legacy plaintext rows transparently.
 pub(crate) fn decrypt_string(value: &str) -> String {
-    let Some(b64) = value.strip_prefix(ENVELOPE_PREFIX) else {
+    let (b64, legacy) = if let Some(b64) = value.strip_prefix(ENVELOPE_PREFIX) {
+        (b64, false)
+    } else if let Some(b64) = value.strip_prefix(LEGACY_PREFIX) {
+        (b64, true)
+    } else {
         return value.to_string();
     };
     let Ok(payload) = B64.decode(b64) else {
@@ -74,10 +83,17 @@ pub(crate) fn decrypt_string(value: &str) -> String {
 /// True if `value` is already wrapped — used to skip the round-trip when a
 /// caller wants to know "did this load come back encrypted?".
 pub(crate) fn is_encrypted(value: &str) -> bool {
-    value.starts_with(ENVELOPE_PREFIX)
+    value.starts_with(ENVELOPE_PREFIX) || value.starts_with(LEGACY_PREFIX)
 }
 
-fn derive_key() -> [u8; 32] {
+fn derive_key() -> Option<[u8; 32]> {
+    static CACHED: OnceLock<[u8; 32]> = OnceLock::new();
+    if let Some(key) = CACHED.get() { return Some(*key); }
+    let seed = read_or_create_keyfile().ok()?;
+    Some(*CACHED.get_or_init(|| blake3::derive_key("nightingale secret-v2", seed.as_bytes())))
+}
+
+fn legacy_key() -> [u8; 32] {
     static CACHED: OnceLock<[u8; 32]> = OnceLock::new();
     *CACHED.get_or_init(|| {
         let seed = machine_seed();
