@@ -14,9 +14,18 @@ use crate::state::AppState;
 
 pub(crate) async fn handle_upgrade(
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> impl IntoResponse {
-    upgrade.max_message_size(256 * 1024).max_frame_size(256 * 1024).on_upgrade(move |socket| run(state, socket))
+    use axum::http::StatusCode;
+    if let Some(origin) = headers.get("origin") {
+        let host = headers.get("host").and_then(|v| v.to_str().ok());
+        let valid = origin.to_str().ok().and_then(|v| v.strip_prefix("https://").or_else(|| v.strip_prefix("http://"))) == host && host.is_some();
+        if !valid {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
+    upgrade.max_message_size(256 * 1024).max_frame_size(256 * 1024).on_upgrade(move |socket| run(state, socket)).into_response()
 }
 
 async fn run(state: AppState, socket: WebSocket) {
