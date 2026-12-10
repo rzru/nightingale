@@ -16,7 +16,7 @@ pub(crate) async fn handle_upgrade(
     State(state): State<AppState>,
     upgrade: WebSocketUpgrade,
 ) -> impl IntoResponse {
-    upgrade.on_upgrade(move |socket| run(state, socket))
+    upgrade.max_message_size(256 * 1024).max_frame_size(256 * 1024).on_upgrade(move |socket| run(state, socket))
 }
 
 async fn run(state: AppState, socket: WebSocket) {
@@ -142,7 +142,7 @@ struct DenyMessage {
 
 async fn handle_client_message(state: &AppState, client_id: ClientId, raw: &str) {
     let Ok(frame) = serde_json::from_str::<ClientFrame>(raw) else {
-        tracing::trace!("dropping malformed ws frame: {raw}");
+        tracing::trace!("dropping malformed ws frame");
         return;
     };
 
@@ -213,8 +213,11 @@ async fn handle_client_message(state: &AppState, client_id: ClientId, raw: &str)
             let next = state
                 .jukebox
                 .mutate(|s| {
+                    if s.controller != Some(client_id) && s.mic_owner != Some(client_id) {
+                        return;
+                    }
                     if delta.is_negative() {
-                        let mag = (-delta) as u32;
+                        let mag = delta.unsigned_abs();
                         s.score = s.score.saturating_sub(mag);
                     } else {
                         s.score = s.score.saturating_add(delta as u32);
