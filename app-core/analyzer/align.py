@@ -105,7 +105,12 @@ def align_lyrics(
             if qwen_segments:
                 print(f"[nightingale:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
                 print(f"[nightingale:LOG] Last segment: '{qwen_segments[-1]['text'][:100]}'", flush=True)
-            return {"language": language, "segments": qwen_segments, "source": "lyrics"}
+            return {
+                "language": language,
+                "segments": qwen_segments,
+                "source": "lyrics",
+                "align_backend": "qwen",
+            }
         print(
             "[nightingale:LOG] Qwen lyrics alignment unavailable; falling back to wav2vec2 path",
             flush=True,
@@ -151,7 +156,12 @@ def align_lyrics(
             if segments:
                 print(f"[nightingale:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
                 print(f"[nightingale:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
-            return {"language": language, "segments": segments, "source": "lyrics"}
+            return {
+                "language": language,
+                "segments": segments,
+                "source": "lyrics",
+                "align_backend": "wav2vec2_bert_2pass",
+            }
         print(
             f"[nightingale:LOG] wav2vec2-bert-2pass unsupported for language "
             f"'{language}'; falling back to whisperx path",
@@ -203,7 +213,12 @@ def align_lyrics(
         print(f"[nightingale:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
         print(f"[nightingale:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
 
-    return {"language": language, "segments": segments, "source": "lyrics"}
+    return {
+        "language": language,
+        "segments": segments,
+        "source": "lyrics",
+        "align_backend": get_align_backend(),
+    }
 
 # LRC line timestamps are often a little early or late, so each line is aligned
 # against its window widened by this much on both sides.

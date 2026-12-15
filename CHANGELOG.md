@@ -11,6 +11,12 @@ GitHub Release body. If a section is missing the release is still created
 with a fallback body, but ideally every tagged version has its own entry
 below.
 
+## [Unreleased]
+
+### Improvements
+
+- Song details now shows when a song was last analyzed and its alignment backend appears as a small badge alongside the AI transcribed/aligned status, so you can tell at a glance what produced its current timing.
+
 ## [1.5.0] - 2026-12-08
 
 ### Features

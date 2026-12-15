@@ -18,6 +18,7 @@ import type { Song } from '@/types/Song';
 
 import { getSongStatusInfo } from '../song/song-status';
 import { ActionsSection } from './actions-section';
+import { AnalysisSection } from './analysis-section';
 import { KeyTempoSection } from './key-tempo-section';
 import { SongDetailsHeader } from './song-details-header';
 import { useSongDetailsNav } from './use-song-details-nav';
@@ -143,6 +144,8 @@ export const SongDetailsSidebar = ({ song, queueStatus, onClose }: SongDetailsSi
       />
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <AnalysisSection song={song} />
+
         <KeyTempoSection
           song={song}
           supportsShifts={supportsShifts}

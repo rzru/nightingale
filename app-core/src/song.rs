@@ -127,10 +127,74 @@ pub struct Song {
     /// hidden. Defaults to `false` for stem-separated songs.
     #[serde(default)]
     pub no_stems: bool,
+    /// Snapshot of the analysis pass that produced this song's current
+    /// timing -- the model/backend that ran, what it produced, and when.
+    /// `None` for rows written before this field existed, and for USDX
+    /// songs (their timing never goes through the analyzer).
+    #[serde(default)]
+    pub analysis: Option<AnalysisSnapshot>,
 }
 
 fn default_tempo() -> f64 {
     1.0
+}
+
+/// Full snapshot of the analysis pass that produced a song's current
+/// timing -- the model/backend that ran, what it produced, and when.
+/// This is the single source for that data: `Song` does not duplicate any
+/// of these fields itself (unlike `key`/`tempo`/`transcript_source`, which
+/// existing UI and filter code reads directly off `Song`).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AnalysisSnapshot {
+    /// Unix seconds when this analysis pass completed. `u32` (not `u64`,
+    /// unlike `ScoreRecord::played_at`) so ts-rs emits a plain TS `number`
+    /// here instead of `bigint` -- this field is actually run through zod
+    /// validation at a transport boundary (`songSchema`), which only
+    /// accepts a real JS `bigint`, never the plain JSON `number` a `u64`
+    /// deserializes as. Good until the year 2106.
+    pub analyzed_at: u32,
+    /// Configured ASR model for this pass (e.g. `"large-v3"`) -- recorded
+    /// for every completed pass regardless of which align backend ran,
+    /// mirroring `analysis_timings.whisper_model`. `None` only when the
+    /// model wasn't known at capture time (a pre-existing transcript found
+    /// during a library scan, before this field existed).
+    #[serde(default)]
+    pub whisper_model: Option<String>,
+    /// Forced-alignment backend that produced the current timing --
+    /// `"whisperx"`, `"ctc"`, `"qwen"`, or `"wav2vec2_bert_2pass"`. `None`
+    /// for `Lrc`/`Usdx` sources (no aligner runs for those).
+    #[serde(default)]
+    pub align_backend: Option<String>,
+    #[serde(default)]
+    pub source: Option<TranscriptSource>,
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub key: Option<String>,
+    #[serde(default = "default_tempo")]
+    pub tempo: f64,
+    #[serde(default)]
+    pub no_stems: bool,
+}
+
+impl AnalysisSnapshot {
+    pub(crate) fn now(meta: &TranscriptMetaInfo, whisper_model: Option<String>) -> Self {
+        let analyzed_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| u32::try_from(d.as_secs()).unwrap_or(u32::MAX))
+            .unwrap_or(0);
+        Self {
+            analyzed_at,
+            whisper_model,
+            align_backend: meta.align_backend.clone(),
+            source: Some(meta.source),
+            language: meta.language.clone(),
+            key: meta.key.clone(),
+            tempo: meta.tempo,
+            no_stems: meta.no_stems,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -140,6 +204,7 @@ pub(crate) struct TranscriptMetaInfo {
     pub key: Option<String>,
     pub tempo: f64,
     pub no_stems: bool,
+    pub align_backend: Option<String>,
 }
 
 /// File-derived fields -- everything `Song::from_path` reads straight from
@@ -279,17 +344,23 @@ pub(crate) fn build_song(
     let file_hash = compute_file_hash(path)?;
 
     let is_analyzed = cache.transcript_exists(&file_hash);
-    let (transcript_source, language, key, tempo, no_stems) = if is_analyzed {
+    let (transcript_source, language, key, tempo, no_stems, analysis) = if is_analyzed {
         let meta = read_transcript_meta(cache, &file_hash);
+        // The ASR model isn't recorded in the transcript itself, and a
+        // pre-existing transcript discovered at scan time carries no
+        // completion timestamp of its own -- `analyzed_at` here is the
+        // scan time, not the original analysis time.
+        let analysis = AnalysisSnapshot::now(&meta, None);
         (
             Some(meta.source),
             meta.language,
             meta.key,
             meta.tempo,
             meta.no_stems,
+            Some(analysis),
         )
     } else {
-        (None, None, None, default_tempo(), false)
+        (None, None, None, default_tempo(), false, None)
     };
 
     let FileDerivedFields {
@@ -322,6 +393,7 @@ pub(crate) fn build_song(
         usdx: None,
         origin: SongOrigin::LocalFile,
         no_stems,
+        analysis,
     })
 }
 
@@ -436,6 +508,8 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Nigh
         usdx: None,
         origin: SongOrigin::LocalFile,
         no_stems: meta.no_stems,
+        // .nge bundles don't carry an analysis snapshot of their own.
+        analysis: None,
     })
 }
 
@@ -462,6 +536,7 @@ pub(crate) fn read_transcript_meta(cache: &CacheDir, hash: &str) -> TranscriptMe
         key: None,
         tempo: default_tempo(),
         no_stems: false,
+        align_backend: None,
     })
 }
 
@@ -480,6 +555,8 @@ pub(crate) fn try_read_transcript_meta(cache: &CacheDir, hash: &str) -> Option<T
         tempo: f64,
         #[serde(default)]
         no_stems: bool,
+        #[serde(default)]
+        align_backend: Option<String>,
     }
     let data = std::fs::read_to_string(cache.transcript_path(hash)).ok()?;
     let parsed = serde_json::from_str::<TranscriptMeta>(&data).ok()?;
@@ -495,6 +572,7 @@ pub(crate) fn try_read_transcript_meta(cache: &CacheDir, hash: &str) -> Option<T
         key: parsed.key,
         tempo: parsed.tempo,
         no_stems: parsed.no_stems,
+        align_backend: parsed.align_backend,
     })
 }
 

@@ -16,7 +16,9 @@ use crate::error::NightingaleError;
 use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
 use crate::lyrics::{fetch_lrclib_lyrics, write_lyrics_file};
-use crate::song::{Song, SongOrigin, TranscriptSource, compute_file_hash, read_transcript_meta};
+use crate::song::{
+    AnalysisSnapshot, Song, SongOrigin, TranscriptSource, compute_file_hash, read_transcript_meta,
+};
 use crate::source::{remote_media_path, source_for_song};
 
 // ─── Analysis queue (persisted to disk) ──────────────────────────────
@@ -462,13 +464,17 @@ pub(crate) fn update_song_analyzed(
         }
         // LRC-provided songs without stem separation are flagged in the
         // transcript; mirror that onto the song so playback hides the guide.
-        song.no_stems = read_transcript_meta(&CacheDir::new(), file_hash).no_stems;
+        let meta = read_transcript_meta(&CacheDir::new(), file_hash);
+        song.no_stems = meta.no_stems;
+        let whisper_model = Some(AppConfig::load().whisper_model().to_string());
+        song.analysis = Some(AnalysisSnapshot::now(&meta, whisper_model));
     } else {
         song.key = None;
         song.override_key = None;
         song.tempo = 1.0;
         song.key_offset = 0;
         song.no_stems = false;
+        song.analysis = None;
     }
     library_db::update_song_fields(file_hash, &song).is_ok()
 }
@@ -1146,7 +1152,13 @@ pub(crate) fn prepare_lrc_no_stems(file_hash: &str) -> Result<(), NightingaleErr
         }
         let meta = read_transcript_meta(&cache, &real_hash);
         if let Some(mut updated) = library_db::load_song_by_hash(&real_hash).ok().flatten() {
-            updated.key = meta.key;
+            updated.key = meta.key.clone();
+            // No ASR model runs for an LRC-provided song's key-only pass
+            // (key_detect.py is whisper-independent, and skip_transcription
+            // means transcribe_or_align never runs) -- `whisper_model: None`
+            // reflects that accurately rather than echoing the configured
+            // model as if it had been used.
+            updated.analysis = Some(AnalysisSnapshot::now(&meta, None));
             let _ = library_db::update_song_fields(&real_hash, &updated);
         }
         info!("[analyzer] LRC key detection complete for {real_hash}");

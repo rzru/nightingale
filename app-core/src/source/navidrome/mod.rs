@@ -232,6 +232,7 @@ impl NavidromeSource {
                 cover_tag,
             },
             no_stems: false,
+            analysis: None,
         })
     }
 
