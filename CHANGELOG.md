@@ -11,6 +11,12 @@ GitHub Release body. If a section is missing the release is still created
 with a fallback body, but ideally every tagged version has its own entry
 below.
 
+## [Unreleased]
+
+### Fixes
+
+- Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
+
 ## [1.5.0] - 2026-12-08
 
 ### Features

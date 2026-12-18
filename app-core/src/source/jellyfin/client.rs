@@ -1,7 +1,7 @@
 //! Thin, reusable Jellyfin HTTP client.
 //!
 //! Wraps a single `ureq::Agent` with sensible timeouts and centralises the
-//! `X-Emby-Authorization` / `X-Emby-Token` headers so every call site stops
+//! `Authorization` / `X-Emby-Token` headers so every call site stops
 //! re-deriving them. All errors get wrapped in `NightingaleError::Jellyfin
 //! { stage, source }` so the user-facing message format is consistent
 //! regardless of which endpoint failed.
@@ -120,7 +120,7 @@ impl JellyfinClient {
         let mut req = self
             .agent
             .get(self.endpoint(path))
-            .header("X-Emby-Authorization", self.headers.authorization_value())
+            .header("Authorization", self.headers.authorization_value())
             .header("Accept", "application/json");
         if let Some(token) = self.headers.token() {
             req = req.header("X-Emby-Token", token);
@@ -155,7 +155,7 @@ impl JellyfinClient {
         let mut req = self
             .agent
             .post(self.endpoint(path))
-            .header("X-Emby-Authorization", self.headers.authorization_value())
+            .header("Authorization", self.headers.authorization_value())
             .header("Accept", "application/json")
             .header("Content-Type", "application/json");
         if let Some(token) = self.headers.token() {
@@ -267,4 +267,80 @@ impl Read for StreamBody {
 
 pub(crate) fn trim_base_url(url: &str) -> String {
     url.trim_end_matches('/').to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::thread;
+
+    use tiny_http::{Header, Response, Server};
+
+    /// Answers one request with `{}` and returns the `Authorization` header it
+    /// carried. Jellyfin 12 only reads that header (the legacy
+    /// `X-Emby-Authorization` is off by default), so this is what it sees.
+    fn serve_once_and_capture_auth() -> (String, thread::JoinHandle<Option<String>>) {
+        let server = Server::http("127.0.0.1:0").expect("bind test server");
+        let base_url = format!(
+            "http://{}",
+            server.server_addr().to_ip().expect("ip address")
+        );
+        let handle = thread::spawn(move || {
+            let request = server.recv().expect("receive request");
+            let auth = request
+                .headers()
+                .iter()
+                .find(|h| h.field.equiv("Authorization"))
+                .map(|h| h.value.as_str().to_string());
+            let json = Header::from_bytes("Content-Type", "application/json").expect("header");
+            request
+                .respond(Response::from_string("{}").with_header(json))
+                .expect("respond");
+            auth
+        });
+        (base_url, handle)
+    }
+
+    #[test]
+    fn login_sends_client_identity_in_authorization_header() {
+        let (base_url, server) = serve_once_and_capture_auth();
+        let client = JellyfinClient::new(base_url, AuthHeaders::anonymous("device-1"));
+
+        let _: serde_json::Value = client
+            .post_json("login", "/Users/AuthenticateByName", &serde_json::json!({}))
+            .expect("login request");
+
+        let auth = server
+            .join()
+            .expect("server thread")
+            .expect("Authorization header sent");
+        assert_eq!(
+            auth,
+            format!(
+                "MediaBrowser Client=\"Nightingale\", Device=\"Nightingale\", DeviceId=\"device-1\", Version=\"{}\"",
+                CLIENT_VERSION
+            )
+        );
+    }
+
+    #[test]
+    fn authed_requests_send_token_in_authorization_header() {
+        let (base_url, server) = serve_once_and_capture_auth();
+        let client = JellyfinClient::new(base_url, AuthHeaders::for_token("secret", "device-1"));
+
+        let _: serde_json::Value = client
+            .get_json("ping", "/System/Info", &[])
+            .expect("authed request");
+
+        let auth = server
+            .join()
+            .expect("server thread")
+            .expect("Authorization header sent");
+        assert!(
+            auth.starts_with("MediaBrowser Client=\"Nightingale\""),
+            "{auth}"
+        );
+        assert!(auth.ends_with("Token=\"secret\""), "{auth}");
+    }
 }
