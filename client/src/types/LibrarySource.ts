@@ -20,7 +20,7 @@ export type LibrarySource =
       access_token: string;
       /**
        * Stable per-install identifier we hand to Jellyfin in the
-       * `X-Emby-Authorization` header. Generated once at connect time.
+       * `Authorization` header. Generated once at connect time.
        */
       device_id: string;
       /**
