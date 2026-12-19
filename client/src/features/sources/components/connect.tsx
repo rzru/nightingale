@@ -25,6 +25,10 @@ import { Label } from '@/shared/components/ui/label';
 import { Separator } from '@/shared/components/ui/separator';
 import type { LibrarySourceEntry } from '@/types/LibrarySourceEntry';
 
+// The desktop bridge rejects with the command's error string, not an `Error`.
+const describeError = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
 const normaliseUrl = (raw: string) => raw.trim().replace(/\/+$/, '');
 
 type RemoteSourceForm = {
@@ -322,7 +326,8 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
       return;
     }
     testMutation.mutate(credentials(), {
-      onError: (e) => toast.error(t('sources.connect.couldNotReachServer', { value1: e.message })),
+      onError: (e) =>
+        toast.error(t('sources.connect.couldNotReachServer', { value1: describeError(e) })),
     });
   };
 
@@ -348,7 +353,7 @@ export const RemoteSourceConnectDialog = <TLogin extends RemoteLoginResult>({
           );
           close();
         },
-        onError: (e) => toast.error(t('sources.connect.loginFailed', { value1: e.message })),
+        onError: (e) => toast.error(t('sources.connect.loginFailed', { value1: describeError(e) })),
       },
     );
   };

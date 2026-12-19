@@ -31,7 +31,7 @@ pub enum LibrarySource {
         /// format + migration semantics.
         access_token: String,
         /// Stable per-install identifier we hand to Jellyfin in the
-        /// `X-Emby-Authorization` header. Generated once at connect time.
+        /// `Authorization` header. Generated once at connect time.
         device_id: String,
         /// Ids of the Jellyfin libraries (user views) the scan is restricted
         /// to. Empty means "every library" — preserves the pre-selection

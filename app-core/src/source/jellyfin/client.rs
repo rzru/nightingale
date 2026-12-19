@@ -1,7 +1,7 @@
 //! Thin, reusable Jellyfin HTTP client.
 //!
 //! Wraps a single `ureq::Agent` with sensible timeouts and centralises the
-//! `X-Emby-Authorization` / `X-Emby-Token` headers so every call site stops
+//! `Authorization` / `X-Emby-Token` headers so every call site stops
 //! re-deriving them. All errors get wrapped in `NightingaleError::Jellyfin
 //! { stage, source }` so the user-facing message format is consistent
 //! regardless of which endpoint failed.
@@ -120,7 +120,7 @@ impl JellyfinClient {
         let mut req = self
             .agent
             .get(self.endpoint(path))
-            .header("X-Emby-Authorization", self.headers.authorization_value())
+            .header("Authorization", self.headers.authorization_value())
             .header("Accept", "application/json");
         if let Some(token) = self.headers.token() {
             req = req.header("X-Emby-Token", token);
@@ -155,7 +155,7 @@ impl JellyfinClient {
         let mut req = self
             .agent
             .post(self.endpoint(path))
-            .header("X-Emby-Authorization", self.headers.authorization_value())
+            .header("Authorization", self.headers.authorization_value())
             .header("Accept", "application/json")
             .header("Content-Type", "application/json");
         if let Some(token) = self.headers.token() {
