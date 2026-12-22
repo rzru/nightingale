@@ -4,6 +4,7 @@ import de from './translations/de.json';
 import en from './translations/en.json';
 import fr from './translations/fr.json';
 import zhCn from './translations/zh-cn.json';
+import ru from './translations/ru.json';
 
 const RTL_LANGUAGES = new Set<string>(['ar', 'fa', 'he', 'ur']);
 
@@ -18,7 +19,7 @@ type PluralKeyOf<Key extends string> = Key extends `${infer Base}.other`
   : never;
 export type PluralKey = PluralKeyOf<TranslationKey>;
 
-const catalogs = { en, de, fr, 'zh-cn': zhCn } satisfies Record<
+const catalogs = { en, de, fr, 'zh-cn': zhCn, ru } satisfies Record<
   string,
   Record<TranslationKey, string>
 >;
@@ -36,6 +37,7 @@ const languageLabels = {
   en: 'languages.english',
   fr: 'languages.french',
   'zh-cn': 'languages.simplifiedChinese',
+  ru: 'languages.russian',
 } satisfies Record<Locale, TranslationKey>;
 
 export const LANGUAGE_OPTIONS: { value: LanguagePreference; label: TranslationKey }[] = [
