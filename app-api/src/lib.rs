@@ -116,6 +116,29 @@ impl CommandState {
         *stored = microphones;
         stored.clone()
     }
+
+    /// Current remote-visible playback state as `(event, payload)` pairs, sent
+    /// when a WebSocket connects so reconnecting clients catch up on missed events.
+    pub fn remote_snapshot(&self) -> Vec<(&'static str, Value)> {
+        let mut snapshot = Vec::new();
+
+        if let Ok(entries) = self.playback_queue.entries()
+            && let Ok(value) = serde_json::to_value(entries)
+        {
+            snapshot.push(("playback-queue-changed", value));
+        }
+        if let Ok(value) = serde_json::to_value(self.playback_status()) {
+            snapshot.push(("playback-status-changed", value));
+        }
+        if let Ok(value) = serde_json::to_value(self.playback_progress()) {
+            snapshot.push(("playback-progress-changed", value));
+        }
+        if let Ok(value) = serde_json::to_value(self.playback_options()) {
+            snapshot.push(("playback-options-changed", value));
+        }
+
+        snapshot
+    }
 }
 
 /// What a remote client needs to know to mirror the host's playback actions.

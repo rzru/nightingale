@@ -26,14 +26,28 @@ async fn run(state: AppState, socket: WebSocket) {
     let (mut sender, mut receiver) = socket.split();
     let mut events = state.events.subscribe();
 
-    // Snapshot the current jukebox state so the new client doesn't have to
+    // Snapshot current state so a new or reconnecting client doesn't have to
     // wait for the next mutation to render its UI.
-    if let Ok(text) = serde_json::to_string(&EventEnvelope {
+    let mut snapshot = vec![EventEnvelope {
         r#type: "jukebox".to_string(),
         payload: serde_json::to_value(state.jukebox.snapshot().await)
             .unwrap_or(serde_json::Value::Null),
-    }) {
-        let _ = sender.send(Message::Text(text)).await;
+    }];
+    snapshot.extend(
+        state
+            .commands
+            .remote_snapshot()
+            .into_iter()
+            .map(|(name, payload)| EventEnvelope {
+                r#type: name.to_string(),
+                payload,
+            }),
+    );
+
+    for envelope in snapshot {
+        if let Ok(text) = serde_json::to_string(&envelope) {
+            let _ = sender.send(Message::Text(text)).await;
+        }
     }
 
     let outbound = {

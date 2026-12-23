@@ -72,8 +72,16 @@ type WsEnvelope = {
 
 type WsListener = (payload: unknown) => void;
 
+const RECONNECT_DELAY_MS = 1000;
+
+type PendingSocket = {
+  socket: WebSocket;
+  promise: Promise<WebSocket>;
+};
+
 let socket: WebSocket | null = null;
-let connecting: Promise<WebSocket> | null = null;
+let pending: PendingSocket | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 const wsListeners = new Map<string, Set<WsListener>>();
 
 const wsUrl = (): string => {
@@ -126,40 +134,132 @@ function dispatchWsMessage(message: MessageEvent<unknown>): void {
   }
 }
 
+const hasWsListeners = (): boolean => {
+  for (const subscribers of wsListeners.values()) {
+    if (subscribers.size > 0) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const clearReconnectTimer = (): void => {
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+};
+
+const pageHidden = (): boolean =>
+  typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+const scheduleReconnect = (): void => {
+  if (reconnectTimer !== null || socket !== null || pending !== null) {
+    return;
+  }
+  if (!hasWsListeners() || pageHidden()) {
+    return;
+  }
+
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (pageHidden()) {
+      return;
+    }
+    ensureSocket().catch(() => scheduleReconnect());
+  }, RECONNECT_DELAY_MS);
+};
+
 const ensureSocket = (): Promise<WebSocket> => {
   if (socket && socket.readyState === WebSocket.OPEN) {
     return Promise.resolve(socket);
   }
 
-  if (connecting) {
-    return connecting;
+  if (pending !== null) {
+    return pending.promise;
   }
 
-  connecting = new Promise((resolve, reject) => {
-    const next = new WebSocket(wsUrl());
+  const next = new WebSocket(wsUrl());
+  const promise = new Promise<WebSocket>((resolve, reject) => {
+    let opened = false;
 
     next.addEventListener('open', () => {
+      opened = true;
+      if (pending?.socket === next) {
+        pending = null;
+      }
       socket = next;
-      connecting = null;
+      clearReconnectTimer();
       resolve(next);
     });
 
     next.addEventListener('error', (error) => {
-      connecting = null;
-      reject(error);
+      if (pending?.socket === next) {
+        pending = null;
+      }
+      if (!opened) {
+        reject(error);
+      }
+      scheduleReconnect();
     });
 
     next.addEventListener('close', () => {
       if (socket === next) {
         socket = null;
       }
+      if (pending?.socket === next) {
+        pending = null;
+      }
+      if (!opened) {
+        reject(new Error('websocket closed before open'));
+      }
+      scheduleReconnect();
     });
 
     next.addEventListener('message', dispatchWsMessage);
   });
 
-  return connecting;
+  pending = { socket: next, promise };
+  return promise;
 };
+
+/**
+ * A socket kept across a screen lock can look open while its connection is
+ * already gone. Replace it when the page wakes so the phone gets live events
+ * and the server sends a fresh state snapshot.
+ */
+const replaceSocket = (): void => {
+  if (pageHidden()) {
+    return;
+  }
+
+  clearReconnectTimer();
+
+  if (socket !== null) {
+    const previous = socket;
+    socket = null;
+    previous.close();
+  }
+  if (pending !== null) {
+    const previous = pending;
+    pending = null;
+    previous.socket.close();
+  }
+
+  if (hasWsListeners()) {
+    ensureSocket().catch(() => scheduleReconnect());
+  }
+};
+
+if (!isTauri && typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      replaceSocket();
+    }
+  });
+  window.addEventListener('online', replaceSocket);
+}
 
 const webListen = async (event: string, cb: EventCallback<unknown>): Promise<UnlistenFn> => {
   // Wait for the WS to actually open before resolving. Server-side events go
@@ -185,6 +285,7 @@ const webListen = async (event: string, cb: EventCallback<unknown>): Promise<Unl
   const wrapped: WsListener = (payload) => cb({ payload });
 
   subscribers.add(wrapped);
+  scheduleReconnect();
 
   return () => {
     const set = wsListeners.get(event);
