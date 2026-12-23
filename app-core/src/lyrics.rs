@@ -484,6 +484,106 @@ pub fn apply_timed_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String>
     Ok(())
 }
 
+fn transcript_time(value: &serde_json::Value, field: &str, label: &str) -> Result<f64, String> {
+    value
+        .get(field)
+        .and_then(serde_json::Value::as_f64)
+        .ok_or_else(|| format!("{label}: missing or invalid {field}"))
+}
+
+fn validate_transcript_segments(segments: &serde_json::Value) -> Result<(), String> {
+    let Some(items) = segments.as_array() else {
+        return Err("Segments must be an array".to_string());
+    };
+    if items.is_empty() {
+        return Err("Segments cannot be empty".to_string());
+    }
+
+    for (index, segment) in items.iter().enumerate() {
+        let label = format!("Segment {}", index + 1);
+        let start = transcript_time(segment, "start", &label)?;
+        let end = transcript_time(segment, "end", &label)?;
+        let invalid_segment_times = !start.is_finite() || !end.is_finite() || start > end;
+        if invalid_segment_times {
+            return Err(format!("{label}: invalid start/end times"));
+        }
+
+        let Some(words) = segment.get("words") else {
+            continue;
+        };
+        let Some(words) = words.as_array() else {
+            return Err(format!("{label}: words must be an array"));
+        };
+
+        let mut previous = start;
+        for (word_index, word) in words.iter().enumerate() {
+            let word_label = format!("{label} word {}", word_index + 1);
+            let word_start = transcript_time(word, "start", &word_label)?;
+            let word_end = transcript_time(word, "end", &word_label)?;
+            let invalid_word_times = !word_start.is_finite()
+                || !word_end.is_finite()
+                || word_start > word_end
+                || word_start < previous;
+            if invalid_word_times {
+                return Err(format!("{word_label}: invalid start/end times"));
+            }
+            previous = word_end;
+        }
+
+        if previous > end {
+            return Err(format!("{label}: words extend past segment end"));
+        }
+    }
+
+    Ok(())
+}
+
+pub fn save_transcript_timing(file_hash: &str, segments: serde_json::Value) -> Result<(), String> {
+    if is_usdx_song(file_hash) {
+        return Err("Cannot edit timing for USDX songs".to_string());
+    }
+
+    validate_transcript_segments(&segments)?;
+
+    let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
+        return Err("Song not found".to_string());
+    };
+
+    let cache = CacheDir::new();
+    let meta = read_transcript_meta(&cache, file_hash);
+    let key = song.key.clone().or(meta.key);
+    let no_stems = song.no_stems;
+
+    let path = cache.transcript_path(file_hash);
+    let raw =
+        std::fs::read_to_string(&path).map_err(|e| format!("Failed to read transcript: {e}"))?;
+    let mut value: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|e| format!("Failed to parse transcript: {e}"))?;
+    let Some(object) = value.as_object_mut() else {
+        return Err("Transcript is not a JSON object".to_string());
+    };
+    object.insert("segments".to_string(), segments);
+    object.insert("key".to_string(), serde_json::json!(key));
+    object.insert("tempo".to_string(), serde_json::json!(1.0));
+
+    cache.delete_transcript_variants(file_hash);
+    let _ = std::fs::remove_file(cache.lyrics_path(file_hash));
+
+    write_transcript_json(&cache, file_hash, &value)
+        .map_err(|e| format!("Failed to write transcript: {e}"))?;
+
+    let mut updated = song;
+    updated.is_analyzed = true;
+    updated.key = key;
+    updated.override_key = None;
+    updated.tempo = 1.0;
+    updated.key_offset = 0;
+    updated.no_stems = no_stems;
+    library_db::update_song_fields(file_hash, &updated).map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
 pub(crate) fn write_lyrics_file(
     cache: &CacheDir,
     file_hash: &str,

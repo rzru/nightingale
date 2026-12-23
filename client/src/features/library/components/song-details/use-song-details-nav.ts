@@ -82,16 +82,31 @@ export function useSongDetailsNav(onClose: () => void) {
   }, [actionsRef, setFocus]);
 
   useLayoutEffect(() => {
-    const nextRows = getNavigationRows(getDetailsFocusables(detailsRef.current));
-    setNavigationRows((currentRows) => {
-      const unchanged =
-        currentRows.length === nextRows.length &&
-        currentRows.every(
-          (row, index) =>
-            row.size === nextRows[index].size && row.horizontal === nextRows[index].horizontal,
-        );
-      return unchanged ? currentRows : nextRows;
+    const container = detailsRef.current;
+    if (container === null) {
+      return undefined;
+    }
+    const updateRows = (): void => {
+      const nextRows = getNavigationRows(getDetailsFocusables(container));
+      setNavigationRows((currentRows) => {
+        const unchanged =
+          currentRows.length === nextRows.length &&
+          currentRows.every(
+            (row, index) =>
+              row.size === nextRows[index].size && row.horizontal === nextRows[index].horizontal,
+          );
+        return unchanged ? currentRows : nextRows;
+      });
+    };
+    updateRows();
+    const observer = new MutationObserver(updateRows);
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'style', 'data-state'],
     });
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {

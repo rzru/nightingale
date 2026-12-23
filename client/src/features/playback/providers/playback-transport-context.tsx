@@ -228,6 +228,26 @@ export function PlaybackTransportProvider({
   );
 }
 
+type PlaybackTransportBridgeProps = {
+  state: PlaybackTransportState;
+  actions: PlaybackTransportActions;
+  children: ReactNode;
+};
+
+export function PlaybackTransportBridge({
+  state,
+  actions,
+  children,
+}: PlaybackTransportBridgeProps) {
+  return (
+    <TransportStateContext.Provider value={state}>
+      <TransportActionsContext.Provider value={actions}>
+        {children}
+      </TransportActionsContext.Provider>
+    </TransportStateContext.Provider>
+  );
+}
+
 export function usePlaybackTransportState(): PlaybackTransportState {
   const ctx = useContext(TransportStateContext);
   if (!ctx) {

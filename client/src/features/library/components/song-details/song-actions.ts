@@ -8,15 +8,30 @@ import {
   PencilLineIcon,
   RefreshCwIcon,
   ScrollTextIcon,
+  TimerIcon,
   Trash2Icon,
   XCircleIcon,
 } from 'lucide-react';
 
-import { t } from '@/i18n';
+import { t, type TranslationKey } from '@/i18n';
 import type { Song } from '@/types/Song';
 
 import type { SongStatusInfo } from '../song/song-status';
 import type { ActionItemProps } from './action-item';
+
+export type ActionCategoryId = 'timing' | 'analysis' | 'library' | 'prepare' | 'lyrics' | 'danger';
+
+export type ActionCategory = {
+  id: ActionCategoryId;
+  title: TranslationKey;
+  defaultOpen: boolean;
+  items: ActionItemProps[];
+};
+
+export type SongActionsModel = {
+  primary: ActionItemProps[];
+  categories: ActionCategory[];
+};
 
 function bundleActionCaps(
   song: Song,
@@ -49,6 +64,7 @@ type BuildActionGroupsParams = {
   analysisBusy: boolean;
   supportsAnalysisActions: boolean;
   analysis: AnalysisHandlers;
+  onEditTiming: () => void;
   onEditLyrics: () => void;
   onChangeLanguage: () => void;
   onExport: () => void;
@@ -60,45 +76,69 @@ type BuildActionGroupsParams = {
   ) => () => Promise<void>;
 };
 
+const timingAction = (onClick: () => void): ActionItemProps => ({
+  icon: TimerIcon,
+  title: 'library.songDetails.songActions.editTiming',
+  description: 'library.songDetails.songActions.fineTuneLineAndWordTiming',
+  badge: 'library.songDetails.songActions.newBadge',
+  onClick,
+});
+
+const exportAction = (onClick: () => void): ActionItemProps => ({
+  icon: PackageIcon,
+  title: 'library.songDetails.songActions.exportNge',
+  description: 'library.songDetails.songActions.createASingleFileBundleDescription',
+  onClick,
+});
+
+const category = (
+  id: ActionCategoryId,
+  title: TranslationKey,
+  defaultOpen: boolean,
+  items: ActionItemProps[],
+): ActionCategory => ({ id, title, defaultOpen, items });
+
 export function buildActionGroups({
   song,
   status,
   analysisBusy,
   supportsAnalysisActions,
   analysis,
+  onEditTiming,
   onEditLyrics,
   onChangeLanguage,
   onExport,
   onViewLyrics,
   run,
-}: BuildActionGroupsParams): ActionItemProps[][] {
-  const groups: ActionItemProps[][] = [];
+}: BuildActionGroupsParams): SongActionsModel {
+  const primary: ActionItemProps[] = [];
+  const categories: ActionCategory[] = [];
 
   const supportsProvideLyrics = song.transcript_source !== 'Usdx';
   const { canExport, canViewLyrics } = bundleActionCaps(song, status);
 
   if (status.isReady !== true) {
-    const notReadyGroup: ActionItemProps[] = [
-      analysisBusy
-        ? {
-            icon: XCircleIcon,
-            title: 'library.songDetails.songActions.cancelAnalysis',
-            description: 'library.songDetails.songActions.stopAnalysisAndRemoveThisDescription',
-            destructive: true,
-            onClick: run(t('library.songActions.analysisCancelled', { title: song.title }), () =>
-              analysis.cancelAnalysisOne(song.file_hash),
-            ),
-          }
-        : {
-            icon: AudioLinesIcon,
-            title: 'library.songDetails.songActions.analyzeSong',
-            description: 'library.songDetails.songActions.prepareLyricsTimingKeyTempoAndStems',
-            onClick: () => analysis.enqueueOne(song.file_hash),
-          },
-    ];
-
+    const items: ActionItemProps[] = [];
+    if (analysisBusy) {
+      items.push({
+        icon: XCircleIcon,
+        title: 'library.songDetails.songActions.cancelAnalysis',
+        description: 'library.songDetails.songActions.stopAnalysisAndRemoveThisDescription',
+        destructive: true,
+        onClick: run(t('library.songActions.analysisCancelled', { title: song.title }), () =>
+          analysis.cancelAnalysisOne(song.file_hash),
+        ),
+      });
+    } else {
+      items.push({
+        icon: AudioLinesIcon,
+        title: 'library.songDetails.songActions.analyzeSong',
+        description: 'library.songDetails.songActions.prepareLyricsTimingKeyTempoAndStems',
+        onClick: () => analysis.enqueueOne(song.file_hash),
+      });
+    }
     if (supportsProvideLyrics) {
-      notReadyGroup.push({
+      items.push({
         icon: PencilLineIcon,
         title: 'library.songDetails.songActions.provideLyrics',
         description: 'library.songDetails.songActions.pasteTimedLrcOrLyricsToAlign',
@@ -106,44 +146,51 @@ export function buildActionGroups({
         onClick: onEditLyrics,
       });
     }
-
-    groups.push(notReadyGroup);
+    categories.push(
+      category('prepare', 'library.songDetails.actionsSection.categorySetup', true, items),
+    );
   }
 
   if (canViewLyrics) {
-    groups.push([
-      {
-        icon: ScrollTextIcon,
-        title: 'library.songDetails.songActions.viewLyrics',
-        description: 'library.songDetails.songActions.showTheLyricsForThisDescription',
-        onClick: onViewLyrics,
-      },
-    ]);
+    categories.push(
+      category('lyrics', 'library.songDetails.actionsSection.categoryLyrics', true, [
+        {
+          icon: ScrollTextIcon,
+          title: 'library.songDetails.songActions.viewLyrics',
+          description: 'library.songDetails.songActions.showTheLyricsForThisDescription',
+          onClick: onViewLyrics,
+        },
+      ]),
+    );
   }
 
   if (supportsAnalysisActions) {
-    // LRC-provided songs have no AI-generated stems/timing to rebuild, so the
-    // realign/refetch/transcribe actions don't apply. Offer editing the LRC and
-    // an explicit opt-in to replace it with full AI analysis instead.
+    const timingItems: ActionItemProps[] = [timingAction(onEditTiming)];
+    const analysisItems: ActionItemProps[] = [];
+
     if (song.transcript_source === 'Lrc') {
-      groups.push([
-        {
-          icon: PencilLineIcon,
-          title: 'library.songDetails.songActions.editLyricsLrc',
-          description: 'library.songDetails.songActions.replaceOrReTimeTheProvidedLrc',
-          onClick: onEditLyrics,
-        },
-        {
-          icon: AudioLinesIcon,
-          title: 'library.songDetails.songActions.analyzeWithAi',
-          description: 'library.songDetails.songActions.replaceTheLrcWithAiDescription',
-          onClick: run(t('library.songActions.analyzingWithAi', { title: song.title }), () =>
-            analysis.reanalyzeFull(song.file_hash),
-          ),
-        },
-      ]);
+      timingItems.push({
+        icon: PencilLineIcon,
+        title: 'library.songDetails.songActions.editLyrics',
+        description: 'library.songDetails.songActions.replaceOrReTimeTheProvidedLrc',
+        onClick: onEditLyrics,
+      });
+      analysisItems.push({
+        icon: AudioLinesIcon,
+        title: 'library.songDetails.songActions.analyzeWithAi',
+        description: 'library.songDetails.songActions.replaceTheLrcWithAiDescription',
+        onClick: run(t('library.songActions.analyzingWithAi', { title: song.title }), () =>
+          analysis.reanalyzeFull(song.file_hash),
+        ),
+      });
     } else {
-      groups.push([
+      timingItems.push({
+        icon: PencilLineIcon,
+        title: 'library.songDetails.songActions.editLyrics',
+        description: 'library.songDetails.songActions.correctTheWordsAndRebuildTheirTiming',
+        onClick: onEditLyrics,
+      });
+      analysisItems.push(
         {
           icon: AlignLeftIcon,
           title: 'library.songDetails.songActions.realign',
@@ -176,62 +223,64 @@ export function buildActionGroups({
             analysis.reanalyzeFull(song.file_hash),
           ),
         },
-      ]);
-
-      groups.push([
-        {
-          icon: PencilLineIcon,
-          title: 'library.songDetails.songActions.editLyrics',
-          description: 'library.songDetails.songActions.correctTheWordsAndRebuildTheirTiming',
-          onClick: onEditLyrics,
-        },
-        {
-          icon: LanguagesIcon,
-          title: 'library.songDetails.songActions.changeLanguage',
-          description: 'library.songDetails.songActions.setTheLanguageAndChooseDescription',
-          onClick: onChangeLanguage,
-        },
-      ]);
+      );
     }
 
+    analysisItems.push({
+      icon: LanguagesIcon,
+      title: 'library.songDetails.songActions.changeLanguage',
+      description: 'library.songDetails.songActions.setTheLanguageAndChooseDescription',
+      onClick: onChangeLanguage,
+    });
+
+    categories.push(
+      category('timing', 'library.songDetails.actionsSection.categoryTiming', true, timingItems),
+      category(
+        'analysis',
+        'library.songDetails.actionsSection.categoryAnalysis',
+        false,
+        analysisItems,
+      ),
+    );
+
+    const libraryItems: ActionItemProps[] = [];
     if (!song.usdx) {
-      groups.push([
+      libraryItems.push({
+        icon: ImageIcon,
+        title: 'library.songDetails.songActions.refreshMetadata',
+        description: 'library.songDetails.songActions.reloadTitleArtistAlbumDurationDescription',
+        onClick: run(
+          t('library.songActions.metadataRefreshed', { title: song.title }),
+          () => analysis.refreshMetadata(song.file_hash),
+          t('library.songActions.nothingToRefresh', { title: song.title }),
+        ),
+      });
+    }
+    if (canExport) {
+      libraryItems.push(exportAction(onExport));
+    }
+    categories.push(
+      category(
+        'library',
+        'library.songDetails.actionsSection.categoryLibrary',
+        false,
+        libraryItems,
+      ),
+      category('danger', 'library.songDetails.actionsSection.categoryDanger', false, [
         {
-          icon: ImageIcon,
-          title: 'library.songDetails.songActions.refreshMetadata',
-          description: 'library.songDetails.songActions.reloadTitleArtistAlbumDurationDescription',
-          onClick: run(
-            t('library.songActions.metadataRefreshed', { title: song.title }),
-            () => analysis.refreshMetadata(song.file_hash),
-            t('library.songActions.nothingToRefresh', { title: song.title }),
+          icon: Trash2Icon,
+          title: 'library.songDetails.songActions.deleteCache',
+          description: 'library.songDetails.songActions.removeEveryGeneratedFileForThisSong',
+          destructive: true,
+          onClick: run(t('library.songActions.cacheDeleted', { title: song.title }), () =>
+            analysis.deleteSongCache(song.file_hash),
           ),
         },
-      ]);
-    }
-
-    groups.push([
-      {
-        icon: Trash2Icon,
-        title: 'library.songDetails.songActions.deleteCache',
-        description: 'library.songDetails.songActions.removeEveryGeneratedFileForThisSong',
-        destructive: true,
-        onClick: run(t('library.songActions.cacheDeleted', { title: song.title }), () =>
-          analysis.deleteSongCache(song.file_hash),
-        ),
-      },
-    ]);
+      ]),
+    );
+  } else if (canExport) {
+    primary.push(exportAction(onExport));
   }
 
-  if (canExport) {
-    groups.push([
-      {
-        icon: PackageIcon,
-        title: 'library.songDetails.songActions.exportNge',
-        description: 'library.songDetails.songActions.createASingleFileBundleDescription',
-        onClick: onExport,
-      },
-    ]);
-  }
-
-  return groups;
+  return { primary, categories };
 }

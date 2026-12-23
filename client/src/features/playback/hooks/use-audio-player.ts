@@ -31,6 +31,7 @@ export type AudioPlayer = {
   error: string | null;
   guideVolume: number;
   masterVolume: number;
+  playbackRate: number;
   /** False for LRC-provided songs without stems: the original mix plays and
    * there is no separate guide vocal track to control. */
   guideAvailable: boolean;
@@ -40,6 +41,7 @@ export type AudioPlayer = {
   seek: (time: number) => void;
   setGuideVolume: (v: number) => void;
   setMasterVolume: (v: number) => void;
+  setPlaybackRate: (rate: number) => void;
   cleanup: () => void;
   getVocalsBuffer: () => AudioBuffer | null;
   getScoringBuffer: () => AudioBuffer | null;
@@ -68,6 +70,7 @@ export function useAudioPlayer(
   /** ctx.currentTime at the moment the current sources started (anchors wall-clock math). */
   const startContextTimeRef = useRef(0);
   const playingRef = useRef(false);
+  const playbackRateRef = useRef(1);
   /** Set on cleanup so async decode/start and onended ignore stale work after unmount. */
   const cancelledRef = useRef(false);
 
@@ -78,6 +81,7 @@ export function useAudioPlayer(
   const [error, setError] = useState<string | null>(null);
   const [guideVolume, setGuideVolumeState] = useState(initialGuideVolume);
   const [masterVolume, setMasterVolumeState] = useState(initialMasterVolume);
+  const [playbackRate, setPlaybackRateState] = useState(1);
   const [guideAvailable, setGuideAvailable] = useState(true);
 
   const getVocalsBuffer = useCallback(() => vocalsBufRef.current, []);
@@ -95,7 +99,10 @@ export function useAudioPlayer(
       return currentTimeRef.current;
     }
 
-    return startOffsetRef.current + (ctx.currentTime - startContextTimeRef.current);
+    return (
+      startOffsetRef.current +
+      (ctx.currentTime - startContextTimeRef.current) * playbackRateRef.current
+    );
   }, []);
 
   const subscribe = useCallback((fn: TimeSubscriber) => {
@@ -148,6 +155,7 @@ export function useAudioPlayer(
 
       const instSrc = ctx.createBufferSource();
       instSrc.buffer = instBuf;
+      instSrc.playbackRate.value = playbackRateRef.current;
       instSrc.connect(masterGainNode);
 
       instSrc.addEventListener(
@@ -178,6 +186,7 @@ export function useAudioPlayer(
       if (vocBuf && gainNode) {
         const vocSrc = ctx.createBufferSource();
         vocSrc.buffer = vocBuf;
+        vocSrc.playbackRate.value = playbackRateRef.current;
         vocSrc.connect(gainNode);
         vocSrc.start(0, clamped);
         vocalsSrcRef.current = vocSrc;
@@ -292,7 +301,8 @@ export function useAudioPlayer(
       if (playingRef.current && ctxRef.current) {
         const now = performance.now();
         const currentTime =
-          startOffsetRef.current + (ctxRef.current.currentTime - startContextTimeRef.current);
+          startOffsetRef.current +
+          (ctxRef.current.currentTime - startContextTimeRef.current) * playbackRateRef.current;
         currentTimeRef.current = currentTime;
 
         if (now - lastNotify >= NOTIFY_INTERVAL) {
@@ -332,7 +342,8 @@ export function useAudioPlayer(
   const pause = useCallback(() => {
     const ctx = ctxRef.current;
     if (ctx && playingRef.current) {
-      startOffsetRef.current += ctx.currentTime - startContextTimeRef.current;
+      startOffsetRef.current +=
+        (ctx.currentTime - startContextTimeRef.current) * playbackRateRef.current;
     }
 
     stopSources();
@@ -384,6 +395,24 @@ export function useAudioPlayer(
     }
   }, []);
 
+  const setPlaybackRate = useCallback((rate: number) => {
+    const clamped = Math.max(0.2, Math.min(2, rate));
+    const ctx = ctxRef.current;
+    if (ctx && playingRef.current) {
+      startOffsetRef.current +=
+        (ctx.currentTime - startContextTimeRef.current) * playbackRateRef.current;
+      startContextTimeRef.current = ctx.currentTime;
+    }
+    playbackRateRef.current = clamped;
+    if (instrumentalSrcRef.current) {
+      instrumentalSrcRef.current.playbackRate.value = clamped;
+    }
+    if (vocalsSrcRef.current) {
+      vocalsSrcRef.current.playbackRate.value = clamped;
+    }
+    setPlaybackRateState(clamped);
+  }, []);
+
   const cleanup = useCallback(() => {
     cancelledRef.current = true;
 
@@ -406,6 +435,7 @@ export function useAudioPlayer(
       error,
       guideVolume,
       masterVolume,
+      playbackRate,
       guideAvailable,
       play,
       pause,
@@ -413,6 +443,7 @@ export function useAudioPlayer(
       seek,
       setGuideVolume,
       setMasterVolume,
+      setPlaybackRate,
       cleanup,
       getVocalsBuffer,
       getScoringBuffer,
@@ -428,6 +459,7 @@ export function useAudioPlayer(
       error,
       guideVolume,
       masterVolume,
+      playbackRate,
       guideAvailable,
       play,
       pause,
@@ -435,6 +467,7 @@ export function useAudioPlayer(
       seek,
       setGuideVolume,
       setMasterVolume,
+      setPlaybackRate,
       cleanup,
       getVocalsBuffer,
       getScoringBuffer,

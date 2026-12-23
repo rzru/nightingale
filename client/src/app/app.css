@@ -280,6 +280,7 @@
 
   .themed-scrollbar::-webkit-scrollbar {
     width: 0.625rem;
+    height: 0.625rem;
   }
 
   .themed-scrollbar::-webkit-scrollbar-track {
@@ -287,6 +288,7 @@
   }
 
   .themed-scrollbar::-webkit-scrollbar-thumb {
+    min-width: 2.5rem;
     min-height: 2.5rem;
     border: 2px solid transparent;
     border-radius: 999px;

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { LrclibCandidate } from '@/types/LrclibCandidate';
 import type { LyricsFile } from '@/types/LyricsFile';
 import type { SidecarLrc } from '@/types/SidecarLrc';
+import type { Segment } from '@/types/Transcript';
 
 import { invoke } from './runtime';
 
@@ -43,4 +44,11 @@ export const applyTimedLyrics = async (fileHash: string, lrcText: string): Promi
 
 export const alignLrcLyrics = async (fileHash: string, lrcText: string): Promise<void> => {
   return await invoke<void>('align_lrc_lyrics', { fileHash, lrcText });
+};
+
+export const saveTranscriptTiming = async (
+  fileHash: string,
+  segments: Segment[],
+): Promise<void> => {
+  await invoke<void>('save_transcript_timing', { fileHash, segments });
 };

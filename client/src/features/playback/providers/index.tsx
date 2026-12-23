@@ -42,6 +42,7 @@ export function PlaybackProviders({ song, config, players, children }: PlaybackP
 
 export {
   PlaybackTransportProvider,
+  PlaybackTransportBridge,
   usePlaybackTransportActions,
   usePlaybackTransportState,
   type PlaybackTransportActions,

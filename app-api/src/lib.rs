@@ -832,6 +832,18 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 .map_err(ApiError::bad_request)?;
             Ok(Value::Null)
         }
+        "save_transcript_timing" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                file_hash: String,
+                segments: Value,
+            }
+            let args: Args = deserialize(payload)?;
+            app_core::save_transcript_timing(&args.file_hash, args.segments)
+                .map_err(ApiError::bad_request)?;
+            Ok(Value::Null)
+        }
         "align_lrc_lyrics" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
