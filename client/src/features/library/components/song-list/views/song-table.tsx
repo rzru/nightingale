@@ -1,7 +1,10 @@
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
+import { Fragment } from 'react';
 
 import { useBestScoresBySongForActiveProfile } from '@/features/profiles/hooks/use-best-scores-by-song';
 import { t } from '@/i18n';
+import { Separator } from '@/shared/components/ui/separator';
+import { Spinner } from '@/shared/components/ui/spinner';
 import { useConfig } from '@/shared/config/use-config';
 import { cn } from '@/shared/utils/cn';
 import type { Song } from '@/types/Song';
@@ -17,6 +20,8 @@ type SongTableProps = {
   songs: Song[];
   sort: readonly SongSort[];
   sortingDisabled: boolean;
+  pluginStartIndex: number | null;
+  pluginLoading: boolean;
   onSort: (column: SongSortColumn) => void;
   getItemProps: (song: Song, index: number) => SongItemProps;
   actions: SongListActions;
@@ -88,14 +93,17 @@ export const SongTable = ({
   songs,
   sort,
   sortingDisabled,
+  pluginStartIndex,
+  pluginLoading,
   onSort,
   getItemProps,
   actions,
 }: SongTableProps) => {
   const bestScores = useBestScoresBySongForActiveProfile();
   const { data: config } = useConfig();
+  const hasPluginSongs = songs.some((song) => song.origin.kind === 'plugin');
   const columns =
-    (config?.library_sources.length ?? 0) > 1
+    (config?.library_sources.length ?? 0) > 1 || hasPluginSongs
       ? SONG_COLUMNS
       : SONG_COLUMNS.filter((column) => column.id !== 'source');
 
@@ -116,14 +124,41 @@ export const SongTable = ({
       </thead>
       <tbody>
         {songs.map((song, index) => (
-          <SongTableRow
-            key={songKey(song)}
-            {...getItemProps(song, index)}
-            actions={actions}
-            columns={columns}
-            bestScore={bestScores.get(song.file_hash)}
-          />
+          <Fragment key={songKey(song)}>
+            {pluginStartIndex !== null && index === pluginStartIndex && index > 0 ? (
+              <tr aria-hidden="true">
+                <td colSpan={columns.length} className="px-2 py-2">
+                  <Separator />
+                </td>
+              </tr>
+            ) : null}
+            <SongTableRow
+              {...getItemProps(song, index)}
+              actions={actions}
+              columns={columns}
+              bestScore={bestScores.get(song.file_hash)}
+            />
+          </Fragment>
         ))}
+        {pluginLoading ? (
+          <>
+            {pluginStartIndex !== null && pluginStartIndex > 0 ? (
+              <tr aria-hidden="true">
+                <td colSpan={columns.length} className="px-2 py-2">
+                  <Separator />
+                </td>
+              </tr>
+            ) : null}
+            <tr>
+              <td colSpan={columns.length} className="px-2 py-3 text-muted-foreground">
+                <span className="flex items-center gap-2 text-xs">
+                  <Spinner className="size-3.5" />
+                  {t('plugins.searching')}
+                </span>
+              </td>
+            </tr>
+          </>
+        ) : null}
       </tbody>
     </table>
   );

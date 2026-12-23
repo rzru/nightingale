@@ -16,6 +16,8 @@ function sourceLabel(source: LibrarySource | null | undefined): string {
       return 'Plex Media Server';
     case 'folder':
       return t('library.source.folder');
+    case 'plugin':
+      return t('sources.kind.plugin');
     case undefined: {
       throw new Error('Not implemented yet: undefined case');
     }

@@ -21,3 +21,6 @@ export const PLEX_HEALTH = ['plex-health'];
 export const MIC_DEVICES = ['mic-devices'];
 export const REMOTE_MICROPHONES = ['remote-microphones'];
 export const REMOTE_LANGUAGE = ['remote-language'];
+export const PLUGINS = ['plugins'];
+export const PLUGIN_CONFIG = ['plugin-config'];
+export const PLUGIN_SEARCH = ['plugin-search'];

@@ -1225,7 +1225,10 @@ fn prepare_audio_for_analysis(
         SongOrigin::LocalFile => Ok((song.clone(), song.path.clone(), song.file_hash.clone())),
         // Remote origins go through their owning source's `ensure_local_media`
         // and then get rekeyed to the true Blake3 hash.
-        SongOrigin::Jellyfin { .. } | SongOrigin::Navidrome { .. } | SongOrigin::Plex { .. } => {
+        SongOrigin::Jellyfin { .. }
+        | SongOrigin::Navidrome { .. }
+        | SongOrigin::Plex { .. }
+        | SongOrigin::Plugin { .. } => {
             let source = source_for_song(song)?;
             let downloaded_path = source.ensure_local_media(song, cache)?;
 

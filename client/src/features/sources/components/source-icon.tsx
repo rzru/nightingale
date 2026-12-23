@@ -1,4 +1,4 @@
-import { Disc3Icon, FolderIcon } from 'lucide-react';
+import { Disc3Icon, FolderIcon, PuzzleIcon } from 'lucide-react';
 import type { ComponentType, SVGProps } from 'react';
 
 import { JellyfinIcon } from '@/shared/components/icons/jellyfin';
@@ -12,6 +12,7 @@ const SOURCE_ICONS: Record<LibrarySource['kind'], ComponentType<IconProps>> = {
   jellyfin: JellyfinIcon,
   navidrome: Disc3Icon,
   plex: PlexIcon,
+  plugin: PuzzleIcon,
 };
 
 export const SourceIcon = ({ kind, ...props }: IconProps & { kind: LibrarySource['kind'] }) => {

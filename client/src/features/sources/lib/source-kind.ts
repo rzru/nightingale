@@ -6,6 +6,7 @@ const LABELS: Record<LibrarySource['kind'], () => string> = {
   jellyfin: () => 'Jellyfin',
   navidrome: () => 'Navidrome',
   plex: () => 'Plex',
+  plugin: () => t('sources.kind.plugin'),
 };
 
 export const sourceKindLabel = (kind: LibrarySource['kind']): string => LABELS[kind]();

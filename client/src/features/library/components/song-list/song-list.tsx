@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState, type RefObject } from 'react';
 
 import type { PlaybackPlayer } from '@/bridge/playback-session';
 import { useAnalysis } from '@/features/library/hooks/use-analysis';
+import { usePluginSongActions } from '@/features/library/hooks/use-plugin-song-actions';
+import { isRemotePluginSong } from '@/features/library/lib/plugin-song';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useAddPlaybackQueueEntry } from '@/features/playback-queue/use-playback-queue';
 import { MultiplayerSetupDialog } from '@/features/playback/components/dialogs/multiplayer-setup';
@@ -23,6 +25,8 @@ type SongListProps = {
   sort: readonly SongSort[];
   sortingDisabled: boolean;
   loading: boolean;
+  pluginStartIndex: number | null;
+  pluginLoading: boolean;
   filtered: boolean;
   getItemProps: (song: Song, index: number) => SongItemProps;
   setScrollContainer: (element: HTMLElement | null) => void;
@@ -36,6 +40,8 @@ export const SongList = ({
   sort,
   sortingDisabled,
   loading,
+  pluginStartIndex,
+  pluginLoading,
   filtered,
   getItemProps,
   setScrollContainer,
@@ -44,6 +50,7 @@ export const SongList = ({
 }: SongListProps) => {
   const { mutate: addToQueue, isLoading: addingToQueue } = useAddPlaybackQueueEntry();
   const { enqueueOne } = useAnalysis();
+  const { analyze: analyzePluginSong, openLyrics: openPluginLyrics } = usePluginSongActions();
   const { setMode } = useDialog();
   const { launch, reserveTarget } = usePlaybackLauncher();
   const [multiplayerSong, setMultiplayerSong] = useState<Song | null>(null);
@@ -62,15 +69,27 @@ export const SongList = ({
       addingToQueue,
       onAddToQueue: (song, position) =>
         addToQueue({ song, tempo: song.tempo, keyOffset: song.key_offset, position }),
-      onAnalyze: (song) => void enqueueOne(song.file_hash),
+      onAnalyze: (song) => {
+        if (isRemotePluginSong(song)) {
+          void analyzePluginSong(song);
+        } else {
+          void enqueueOne(song.file_hash);
+        }
+      },
       onPlay: play,
       onPlayMultiplayer: setMultiplayerSong,
-      onProvideLyrics: (song) => setMode({ mode: 'edit-lyrics', song }),
+      onProvideLyrics: (song) => {
+        if (isRemotePluginSong(song)) {
+          void openPluginLyrics(song);
+        } else {
+          setMode({ mode: 'edit-lyrics', song });
+        }
+      },
     }),
-    [addToQueue, addingToQueue, enqueueOne, play, setMode],
+    [addToQueue, addingToQueue, analyzePluginSong, enqueueOne, openPluginLyrics, play, setMode],
   );
 
-  if (songs.length === 0 && !loading) {
+  if (songs.length === 0 && !loading && !pluginLoading) {
     return (
       <Empty className="px-4">
         <EmptyHeader>
@@ -101,12 +120,20 @@ export const SongList = ({
             songs={songs}
             sort={sort}
             sortingDisabled={sortingDisabled}
+            pluginStartIndex={pluginStartIndex}
+            pluginLoading={pluginLoading}
             onSort={onSort}
             getItemProps={getItemProps}
             actions={actions}
           />
         ) : (
-          <SongGrid songs={songs} getItemProps={getItemProps} actions={actions} />
+          <SongGrid
+            songs={songs}
+            pluginStartIndex={pluginStartIndex}
+            pluginLoading={pluginLoading}
+            getItemProps={getItemProps}
+            actions={actions}
+          />
         )}
         <div ref={sentinelRef} className="h-1" aria-hidden="true" />
       </div>

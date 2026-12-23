@@ -11,6 +11,12 @@ GitHub Release body. If a section is missing the release is still created
 with a fallback body, but ideally every tagged version has its own entry
 below.
 
+## [Unreleased]
+
+### Features
+
+- Added plugin data sources: install out-of-process plugins from a local folder or a GitHub repository, configure them in Settings, and search remote catalogs from the library search bar. Remote results appear inline in the song list with their plugin shown as the source; they download into the library for automatic analysis when you analyze them, with plugin thumbnails, source video playback, and live download progress in the status badge. Removing a plugin keeps its already-downloaded songs in the library.
+
 ## [1.5.0] - 2026-12-08
 
 ### Features

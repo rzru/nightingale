@@ -1,5 +1,6 @@
 import {
   ArrowDownToLineIcon,
+  LoaderCircleIcon,
   ArrowUpToLineIcon,
   AudioLinesIcon,
   ListPlusIcon,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui';
 
+import { usePluginDownloadState } from '@/features/library/hooks/use-plugin-download-state';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import type { QueuedStatus } from '@/types/QueuedStatus';
@@ -44,7 +46,9 @@ export function SongQuickActions({
   onProvideLyrics,
 }: SongQuickActionsProps) {
   const status = getSongStatusInfo(song.is_analyzed, queueStatus);
-  const analysisBusy = queueStatus === 'Queued' || status.isAnalyzing === true;
+  const pluginDownload = usePluginDownloadState(song);
+  const analysisBusy =
+    queueStatus === 'Queued' || status.isAnalyzing === true || pluginDownload !== null;
   const disabled = status.isReady !== true;
 
   if (!song.is_analyzed) {
@@ -69,7 +73,11 @@ export function SongQuickActions({
               aria-label={t('library.quickActions.analyzeLabel', { title: song.title })}
               title={t('library.song.songQuickActions.analyzeRightClickForOptions')}
             >
-              <AudioLinesIcon />
+              {pluginDownload === null ? (
+                <AudioLinesIcon />
+              ) : (
+                <LoaderCircleIcon className="animate-spin" />
+              )}
             </Button>
           </ContextMenuPrimitive.Trigger>
           <ContextMenuPrimitive.Portal>

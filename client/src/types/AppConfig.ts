@@ -71,4 +71,5 @@ export type AppConfig = {
   language: string | null;
   language_overrides: { [key in string]: string } | null;
   analyzer_setup_version: number | null;
+  plugin_settings: Record<string, unknown>;
 };

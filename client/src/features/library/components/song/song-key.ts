@@ -11,6 +11,9 @@ import type { Song } from '@/types/Song';
  */
 export const songKey = (song: Song): string => {
   const source = song.source_id ?? 'legacy';
+  if (song.origin.kind === 'plugin') {
+    return `${source}:plugin:${song.origin.plugin_id}:${song.origin.ref_id}`;
+  }
   return 'item_id' in song.origin
     ? `${source}:${song.origin.kind}:${song.origin.item_id}`
     : `${source}:${song.path}`;
