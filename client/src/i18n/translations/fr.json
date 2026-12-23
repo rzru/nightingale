@@ -303,6 +303,8 @@
   "menu.sidebar.cacheActions.clearAllCache": "Effacer tout le cache",
   "menu.sidebar.cacheActions.clearModelsCache": "Vider le cache des modèles",
   "menu.sidebar.cacheActions.clearVideosCache": "Vider le cache des vidéos",
+  "menu.sidebar.cacheActions.hideActions": "Masquer les actions du cache",
+  "menu.sidebar.cacheActions.showActions": "Afficher les actions du cache",
   "menu.sidebar.folderActions.library": "Bibliothèque",
   "menu.sidebar.mainNavigation.analysed": "analysé",
   "menu.sidebar.mainNavigation.analysing": "en cours d’analyse",

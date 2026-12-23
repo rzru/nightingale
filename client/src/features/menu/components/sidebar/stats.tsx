@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from 'react';
+
 import { useCacheStats } from '@/features/library/queries/use-cache-stats';
 import { formatBytes, segmentPercent, totalUsedBytes } from '@/features/library/utils/stats';
 import { t } from '@/i18n';
@@ -18,7 +20,8 @@ type StatsProps = {
 };
 
 export const Stats = ({ cacheFocusedSidebarIndex, registerCacheCallback }: StatsProps) => {
-  const { data: stats, isLoading, isError } = useCacheStats();
+  const { data: stats, isError } = useCacheStats();
+  const [open, setOpen] = useState(false);
 
   const total = stats ? totalUsedBytes(stats) : 0n;
 
@@ -26,45 +29,45 @@ export const Stats = ({ cacheFocusedSidebarIndex, registerCacheCallback }: Stats
 
   const label = !stats ? noStatsLabel : t('menu.sidebar.stats.used', { size: formatBytes(total) });
 
-  const renderHeader = () => (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <CacheActions
-        focusedSidebarIndex={cacheFocusedSidebarIndex}
-        registerCallback={registerCacheCallback}
+  let progress: ReactNode = null;
+  if (stats) {
+    progress = (
+      <SegmentedProgress
+        segments={rows.map((row) => ({
+          value: segmentPercent(stats[row.key], total),
+          color: row.color,
+        }))}
       />
-    </div>
-  );
-
-  if (isLoading || !stats) {
-    return (
-      <div className="flex flex-col gap-2 px-2">
-        {renderHeader()}
-        {!isError && <div className="h-2 w-full rounded-full bg-muted" />}
-      </div>
     );
+  } else if (!isError) {
+    progress = <div className="h-2 w-full rounded-full bg-muted" />;
   }
-
-  const segments = rows.map((row) => ({
-    value: segmentPercent(stats[row.key], total),
-    color: row.color,
-  }));
 
   return (
     <div className="flex flex-col gap-2 px-2">
-      {renderHeader()}
-      <SegmentedProgress segments={segments} />
-      <div className="flex flex-col gap-0.5">
-        {rows.map((row) => (
-          <div key={row.label} className="flex flex-col gap-0 py-0.5 text-xs">
-            <div className="flex items-center gap-2">
-              <div className={`size-2 shrink-0 rounded-full ${row.color}`} />
-              <span className="flex-1">{t(row.label)}</span>
-              <span className="text-muted-foreground">{formatBytes(stats[row.key])}</span>
-            </div>
-          </div>
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{label}</span>
+        <CacheActions
+          focusedSidebarIndex={cacheFocusedSidebarIndex}
+          registerCallback={registerCacheCallback}
+          open={open}
+          onToggle={() => setOpen((value) => !value)}
+        />
       </div>
+      {progress}
+      {open && stats ? (
+        <div className="flex flex-col gap-0.5">
+          {rows.map((row) => (
+            <div key={row.label} className="flex flex-col gap-0 py-0.5 text-xs">
+              <div className="flex items-center gap-2">
+                <div className={`size-2 shrink-0 rounded-full ${row.color}`} />
+                <span className="flex-1">{t(row.label)}</span>
+                <span className="text-muted-foreground">{formatBytes(stats[row.key])}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 };

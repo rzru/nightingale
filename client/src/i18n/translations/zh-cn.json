@@ -303,6 +303,8 @@
   "menu.sidebar.cacheActions.clearAllCache": "清除所有缓存",
   "menu.sidebar.cacheActions.clearModelsCache": "清除模型缓存",
   "menu.sidebar.cacheActions.clearVideosCache": "清除视频缓存",
+  "menu.sidebar.cacheActions.hideActions": "隐藏缓存操作",
+  "menu.sidebar.cacheActions.showActions": "显示缓存操作",
   "menu.sidebar.folderActions.library": "音乐库",
   "menu.sidebar.mainNavigation.analysed": "已分析",
   "menu.sidebar.mainNavigation.analysing": "分析中",

@@ -1,4 +1,11 @@
-import { BoxIcon, Trash2Icon, VideoIcon, type LucideIcon } from 'lucide-react';
+import {
+  BoxIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  Trash2Icon,
+  VideoIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 
 import { useDialog, type ClearCacheTarget } from '@/features/menu/hooks/use-dialog';
@@ -15,12 +22,27 @@ type CacheButton = {
   target: ClearCacheTarget;
 };
 
+type CacheControl = {
+  key: string;
+  icon: LucideIcon;
+  label: TranslationKey;
+  onClick: () => void;
+  expanded?: boolean;
+};
+
 type CacheActionsProps = {
   focusedSidebarIndex: number;
   registerCallback: (callback: ((subIndex: number) => void) | null) => void;
+  open: boolean;
+  onToggle: () => void;
 };
 
-export const CacheActions = ({ focusedSidebarIndex, registerCallback }: CacheActionsProps) => {
+export const CacheActions = ({
+  focusedSidebarIndex,
+  registerCallback,
+  open,
+  onToggle,
+}: CacheActionsProps) => {
   const { focus, actionsRef } = useMenuFocus();
   const { setMode } = useDialog();
 
@@ -35,42 +57,59 @@ export const CacheActions = ({ focusedSidebarIndex, registerCallback }: CacheAct
 
   const setModeRef = useLatestRef(setMode);
 
+  const toggleControl: CacheControl = {
+    key: 'toggle',
+    icon: open ? ChevronDownIcon : ChevronUpIcon,
+    label: open ? 'menu.sidebar.cacheActions.hideActions' : 'menu.sidebar.cacheActions.showActions',
+    onClick: onToggle,
+    expanded: open,
+  };
+  const clearControls: CacheControl[] = buttons.map((button) => ({
+    key: button.target,
+    icon: button.icon,
+    label: button.label,
+    onClick: () => setModeRef.current({ mode: 'clear-cache', target: button.target }),
+  }));
+  const controls: CacheControl[] = open ? [...clearControls, toggleControl] : [toggleControl];
+  const controlsRef = useLatestRef(controls);
+  const controlCount = controls.length;
+
   useEffect(() => {
     const map = actionsRef.current.sidebarSubCountByIndex;
-    map.set(focusedSidebarIndex, buttons.length);
+    map.set(focusedSidebarIndex, controlCount);
 
     registerCallback((subIndex: number) => {
-      const button = buttons.at(subIndex);
-      if (!button) {
-        return;
-      }
-      setModeRef.current({ mode: 'clear-cache', target: button.target });
+      controlsRef.current.at(subIndex)?.onClick();
     });
 
     return () => {
       map.delete(focusedSidebarIndex);
       registerCallback(null);
     };
-  }, [actionsRef, buttons, focusedSidebarIndex, registerCallback, setModeRef]);
+  }, [actionsRef, controlCount, controlsRef, focusedSidebarIndex, registerCallback]);
 
   const isSidebarActive = focus.active && focus.panel === 'sidebar';
   const isClusterFocused = isSidebarActive && focus.sidebarIndex === focusedSidebarIndex;
 
   return (
-    <div data-sidebar-nav-index={focusedSidebarIndex} className="flex items-center gap-0.5">
-      {buttons.map((button, index) => {
-        const Icon = button.icon;
+    <div
+      data-sidebar-nav-index={focusedSidebarIndex}
+      className="flex shrink-0 items-center gap-0.5"
+    >
+      {controls.map((control, index) => {
+        const Icon = control.icon;
         const isButtonFocused = isClusterFocused && focus.sidebarSubIndex === index;
 
         return (
-          <Tooltip key={button.label}>
+          <Tooltip key={control.key}>
             <TooltipTrigger asChild>
               <Button
                 tabIndex={-1}
                 variant="ghost"
                 size="icon-xs"
-                aria-label={t(button.label)}
-                onClick={() => setMode({ mode: 'clear-cache', target: button.target })}
+                aria-label={t(control.label)}
+                aria-expanded={control.expanded}
+                onClick={control.onClick}
                 data-sidebar-sub-index={index}
                 className={cn(
                   'text-sidebar-foreground/70 hover:bg-transparent hover:text-sidebar-foreground/70 focus-visible:ring-0 focus-visible:border-transparent dark:hover:bg-transparent',
@@ -80,7 +119,7 @@ export const CacheActions = ({ focusedSidebarIndex, registerCallback }: CacheAct
                 <Icon />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{t(button.label)}</TooltipContent>
+            <TooltipContent>{t(control.label)}</TooltipContent>
           </Tooltip>
         );
       })}
