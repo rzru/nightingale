@@ -68,6 +68,14 @@ pub enum SongOrigin {
         #[serde(default)]
         cover_tag: Option<String>,
     },
+    Plugin {
+        plugin_id: String,
+        ref_id: String,
+        #[serde(default)]
+        container: Option<String>,
+        #[serde(default)]
+        cover_tag: Option<String>,
+    },
 }
 
 pub(crate) fn default_origin() -> SongOrigin {
@@ -84,7 +92,8 @@ impl SongOrigin {
             Self::LocalFile => None,
             Self::Jellyfin { cover_tag, .. }
             | Self::Navidrome { cover_tag, .. }
-            | Self::Plex { cover_tag, .. } => Some(cover_tag),
+            | Self::Plex { cover_tag, .. }
+            | Self::Plugin { cover_tag, .. } => Some(cover_tag),
         }
     }
 }

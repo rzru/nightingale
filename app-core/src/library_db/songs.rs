@@ -8,12 +8,12 @@ use diesel::sqlite::SqliteConnection;
 
 use crate::config::LibrarySourceEntry;
 use crate::error::NightingaleError;
-use crate::song::{Song, TranscriptSource};
+use crate::song::{Song, SongOrigin, TranscriptSource};
 
 use super::connection::{with_conn, with_conn_mut};
 use super::scan_generation_is_current;
 use super::schema::{analysis_queue, library_meta, songs};
-use super::sql_functions::NoCase;
+use super::sql_functions::{NoCase, json_extract_text};
 
 #[derive(Insertable)]
 #[diesel(table_name = songs)]
@@ -140,6 +140,40 @@ pub(crate) fn count_songs() -> Result<usize, NightingaleError> {
     with_conn(|conn| Ok(songs::table.count().get_result::<i64>(conn)? as usize))
 }
 
+pub(crate) fn detach_songs_for_source(source_id: &str) -> Result<usize, NightingaleError> {
+    with_conn_mut(|conn| {
+        conn.transaction::<_, NightingaleError, _>(|conn| {
+            let rows = songs::table
+                .filter(songs::source_id.eq(source_id))
+                .select((songs::id, songs::payload))
+                .load::<(i64, String)>(conn)?;
+            let mut kept = 0usize;
+            for (id, payload) in rows {
+                let Ok(mut song) = serde_json::from_str::<Song>(&payload) else {
+                    continue;
+                };
+                if !song.path.is_file() && !song.is_analyzed {
+                    diesel::delete(songs::table.filter(songs::id.eq(id))).execute(conn)?;
+                    continue;
+                }
+                song.source_id = None;
+                if matches!(song.origin, SongOrigin::Plugin { .. }) {
+                    song.origin = SongOrigin::LocalFile;
+                }
+                let row = NewSongRow::from_song(&song)?;
+                diesel::update(songs::table.filter(songs::id.eq(id)))
+                    .set((
+                        songs::source_id.eq(row.source_id),
+                        songs::payload.eq(row.payload),
+                    ))
+                    .execute(conn)?;
+                kept += 1;
+            }
+            Ok(kept)
+        })
+    })
+}
+
 pub(crate) fn delete_songs_for_source(source_id: &str) -> Result<(), NightingaleError> {
     with_conn_mut(|conn| {
         diesel::delete(songs::table.filter(songs::source_id.eq(source_id))).execute(conn)?;
@@ -225,6 +259,28 @@ pub(crate) fn delete_songs_not_in_paths(
                 .execute(conn)?;
         }
         Ok(())
+    })
+}
+
+pub(crate) fn insert_song(song: &Song) -> Result<(), NightingaleError> {
+    append_songs(std::slice::from_ref(song))
+}
+
+pub(crate) fn load_plugin_song(
+    plugin_id: &str,
+    ref_id: &str,
+) -> Result<Option<Song>, NightingaleError> {
+    with_conn(|conn| {
+        let payload = songs::table
+            .filter(json_extract_text(songs::payload, "$.origin.kind").eq("plugin"))
+            .filter(json_extract_text(songs::payload, "$.origin.plugin_id").eq(plugin_id))
+            .filter(json_extract_text(songs::payload, "$.origin.ref_id").eq(ref_id))
+            .select(songs::payload)
+            .first::<String>(conn)
+            .optional()?;
+        payload
+            .map(|payload| serde_json::from_str(&payload).map_err(NightingaleError::from))
+            .transpose()
     })
 }
 

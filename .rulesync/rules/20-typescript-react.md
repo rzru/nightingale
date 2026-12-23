@@ -34,6 +34,7 @@ globs:
 - Use semantic HTML, labeled controls, keyboard and gamepad-compatible interaction where applicable, visible focus, stable domain keys, meaningful alternative text, and safe external links. Accessibility failures are correctness failures.
 - Playback and audio-reactive interfaces must honor reduced motion and remain understandable without animation, color, audio, hover, or precise pointer input.
 - Represent loading, empty, offline, denied-permission, unavailable-device, and error states explicitly when possible.
+- Use compact tables with inline row actions for repeated management records in settings and dialogs. Do not render settings management lists as card grids unless the user explicitly asks for cards.
 
 ## Localization
 

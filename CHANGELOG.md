@@ -17,6 +17,10 @@ below.
 
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
 
+### Features
+
+- Added plugin data sources: install out-of-process plugins from a local folder or a GitHub repository, configure them in Settings, and search remote catalogs from the library search bar. Remote results appear inline in the song list with their plugin shown as the source; they download into the library for automatic analysis when you analyze them, with plugin thumbnails, source video playback, and live download progress in the status badge. Removing a plugin keeps its already-downloaded songs in the library.
+
 ## [1.5.0] - 2026-12-08
 
 ### Features

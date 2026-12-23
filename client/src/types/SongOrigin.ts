@@ -45,4 +45,11 @@ export type SongOrigin =
        * Server-relative Plex thumb path used for cover invalidation.
        */
       cover_tag: string | null;
+    }
+  | {
+      kind: "plugin";
+      plugin_id: string;
+      ref_id: string;
+      container: string | null;
+      cover_tag: string | null;
     };

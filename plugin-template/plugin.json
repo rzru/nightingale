@@ -1,0 +1,37 @@
+{
+  "id": "example.demo",
+  "name": "Example plugin",
+  "version": "0.1.0",
+  "executable": "plugin.py",
+  "args": [],
+  "capabilities": ["search", "download"],
+  "settings": [
+    {
+      "key": "api_token",
+      "type": "secret",
+      "label": "API token",
+      "required": false
+    },
+    {
+      "key": "max_results",
+      "type": "number",
+      "label": "Max results",
+      "min": 1,
+      "max": 100,
+      "default": 10
+    },
+    {
+      "key": "tone_hz",
+      "type": "select",
+      "label": "Tone frequency",
+      "options": ["440", "880"],
+      "default": "440"
+    },
+    {
+      "key": "verbose",
+      "type": "boolean",
+      "label": "Verbose logging",
+      "default": false
+    }
+  ]
+}

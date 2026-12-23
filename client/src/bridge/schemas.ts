@@ -64,6 +64,11 @@ const librarySourceSchema: z.ZodType<LibrarySource> = z.discriminatedUnion('kind
     client_id: z.string(),
     section_ids: z.array(z.string()),
   }),
+  z.object({
+    kind: z.literal('plugin'),
+    plugin_id: z.string(),
+    config: z.record(z.string(), z.unknown()),
+  }),
 ]);
 
 const librarySourceEntrySchema: z.ZodType<LibrarySourceEntry> = z.object({
@@ -186,6 +191,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   language: nullableString,
   language_overrides: z.record(z.string(), z.string()).nullable(),
   analyzer_setup_version: nullableNumber,
+  plugin_settings: z.record(z.string(), z.unknown()),
 });
 
 export const songsMetaSchema: z.ZodType<SongsMeta> = z.object({
@@ -223,6 +229,13 @@ const songOriginSchema: z.ZodType<SongOrigin> = z.discriminatedUnion('kind', [
     kind: z.literal('plex'),
     item_id: z.string(),
     part_key: z.string(),
+    container: nullableString,
+    cover_tag: nullableString,
+  }),
+  z.object({
+    kind: z.literal('plugin'),
+    plugin_id: z.string(),
+    ref_id: z.string(),
     container: nullableString,
     cover_tag: nullableString,
   }),

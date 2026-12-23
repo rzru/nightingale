@@ -8,7 +8,7 @@ import type { AppConfig } from '@/types/AppConfig';
 
 export { PLAYBACK_SCALE_MAX, PLAYBACK_SCALE_MIN } from '@/features/playback/lib/display-scale';
 
-export type SettingsTab = 'general' | 'playback' | 'analysis' | 'log';
+export type SettingsTab = 'general' | 'playback' | 'analysis' | 'plugins' | 'log';
 export type SettingsOption = {
   value: string;
   label: TranslationKey;
@@ -19,6 +19,7 @@ export const SETTINGS_TABS: { value: SettingsTab; label: TranslationKey }[] = [
   { value: 'general', label: 'settings.constants.general' },
   { value: 'playback', label: 'settings.constants.playback' },
   { value: 'analysis', label: 'settings.constants.analysis' },
+  { value: 'plugins', label: 'settings.constants.plugins' },
   { value: 'log', label: 'settings.constants.log' },
 ];
 
@@ -222,6 +223,9 @@ export function getSettingsStops(
   }
   if (tab === 'playback') {
     return [tabs, 2, 1, 1, 1, 1, 1, 1, 2, 2];
+  }
+  if (tab === 'plugins') {
+    return [tabs, 2];
   }
   if (tab === 'log') {
     return [tabs, 2];

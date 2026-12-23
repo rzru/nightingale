@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackQueueEntry } from '@/bridge/playback-queue';
+import { usePluginDownloadEvents } from '@/features/library/hooks/use-plugin-download-events';
+import { usePluginLibrarySongs } from '@/features/library/hooks/use-plugin-library-songs';
 import { useAnalysisQueue, useSongs } from '@/features/library/queries/use-songs';
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
@@ -91,10 +93,16 @@ export const Library = () => {
   const { artist, album, playlist, folder, query, status, transcript_source, source_id } =
     useLibraryFilter();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useSongs();
+  usePluginDownloadEvents();
   const [queueOpen, setQueueOpen] = useState(false);
   const view: SongListView = config?.song_list_view === 'grid' ? 'grid' : 'table';
   const sort = songListSort(config);
-  const songs = useMemo(() => data?.pages.flatMap((page) => page.processed) ?? [], [data]);
+  const localSongs = useMemo(() => data?.pages.flatMap((page) => page.processed) ?? [], [data]);
+  const { songs, loading, pluginStartIndex, pluginLoading } = usePluginLibrarySongs(
+    localSongs,
+    isLoading,
+    search.trim() !== '',
+  );
   const selectedKey = selectedSong ? songKey(selectedSong) : null;
   const currentSelectedSong = songs.find((song) => songKey(song) === selectedKey) ?? selectedSong;
   const filterKey = JSON.stringify([
@@ -220,7 +228,9 @@ export const Library = () => {
           view={view}
           sort={sort}
           sortingDisabled={isSavingConfig}
-          loading={isLoading}
+          loading={loading}
+          pluginStartIndex={pluginStartIndex}
+          pluginLoading={pluginLoading}
           filtered={hasActiveFilter}
           getItemProps={getItemProps}
           setScrollContainer={setScrollContainer}

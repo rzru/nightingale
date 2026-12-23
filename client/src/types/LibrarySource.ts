@@ -62,4 +62,9 @@ export type LibrarySource =
        * One or more explicitly selected Plex music section keys.
        */
       section_ids: Array<string>;
+    }
+  | {
+      kind: "plugin";
+      plugin_id: string;
+      config: Record<string, unknown>;
     };

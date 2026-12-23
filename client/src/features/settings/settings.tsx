@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { setFullScreen, isFullScreen as tauriIsFullScreen } from '@/bridge/fullScreen';
 import { openUrl } from '@/bridge/opener';
 import { clampPlaybackScale, DEFAULT_PLAYBACK_SCALE } from '@/features/playback/lib/display-scale';
+import { PluginsManager } from '@/features/plugins/components/plugins-manager';
 import { BackgroundSettings } from '@/features/settings/components/background-settings';
 import {
   ALIGN_BACKENDS,
@@ -617,6 +618,10 @@ export const SettingsPage = () => {
                 />
               </Field>
             </FieldGroup>
+          </TabsContent>
+
+          <TabsContent value="plugins" className="mt-2">
+            <PluginsManager />
           </TabsContent>
 
           <TabsContent value="log" className="mt-4">

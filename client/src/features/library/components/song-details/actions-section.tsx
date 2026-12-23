@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 
 import { exportSongNge } from '@/bridge/playback';
 import { useAnalysis } from '@/features/library/hooks/use-analysis';
+import { usePluginSongActions } from '@/features/library/hooks/use-plugin-song-actions';
+import { isRemotePluginSong } from '@/features/library/lib/plugin-song';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useProfiles } from '@/features/profiles/queries/use-profiles';
 import { t } from '@/i18n';
@@ -42,6 +44,8 @@ export const ActionsSection = ({
 }: ActionsSectionProps) => {
   const { setMode } = useDialog();
   const analysis = useAnalysis();
+  const { analyze: analyzePluginSong, openLyrics: openPluginLyrics } = usePluginSongActions();
+  const remotePluginSong = isRemotePluginSong(song);
   const { data: profiles } = useProfiles();
   const hasScores = profiles?.scores.some((score) => score.song_hash === song.file_hash) ?? false;
 
@@ -69,8 +73,16 @@ export const ActionsSection = ({
     status,
     analysisBusy,
     supportsAnalysisActions,
-    analysis,
-    onEditLyrics: () => setMode({ mode: 'edit-lyrics', song }),
+    analysis: remotePluginSong
+      ? { ...analysis, enqueueOne: () => analyzePluginSong(song) }
+      : analysis,
+    onEditLyrics: () => {
+      if (remotePluginSong) {
+        void openPluginLyrics(song);
+      } else {
+        setMode({ mode: 'edit-lyrics', song });
+      }
+    },
     onChangeLanguage: () => setMode({ mode: 'language', song }),
     onExport: () => {
       void onExport();

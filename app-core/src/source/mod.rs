@@ -20,11 +20,13 @@ pub(crate) mod folder;
 pub(crate) mod jellyfin;
 pub(crate) mod navidrome;
 pub(crate) mod plex;
+pub(crate) mod plugin;
 
 pub(crate) use folder::FolderSource;
 pub use jellyfin::{JellyfinAuth, JellyfinSource};
 pub use navidrome::{NavidromeAuth, NavidromeSource};
 pub use plex::{PlexAuth, PlexSource};
+pub(crate) use plugin::PluginSource;
 
 /// How many songs we buffer in memory before flushing them to the library DB
 /// during a scan. Small enough to keep memory bounded, large enough to avoid
@@ -38,6 +40,7 @@ pub enum SourceKind {
     Jellyfin,
     Navidrome,
     Plex,
+    Plugin,
 }
 
 /// Context passed to a source while it is running a scan. Implementations
@@ -183,6 +186,10 @@ pub(crate) fn source_from_entry(
                 .ok_or_else(|| NightingaleError::Other("invalid plex source".into()))?;
             Ok(Box::new(PlexSource::new(entry.id.clone(), auth)))
         }
+        LibrarySource::Plugin { plugin_id, .. } => {
+            let (manifest, dir) = crate::plugin::load_manifest(plugin_id)?;
+            Ok(Box::new(PluginSource::new(entry.id.clone(), manifest, dir)))
+        }
     }
 }
 
@@ -200,11 +207,23 @@ pub(crate) fn source_for_song_from_config(
         return source_from_entry(entry);
     }
 
+    if let SongOrigin::Plugin { plugin_id, .. } = &song.origin
+        && let Some(entry) = config.library_sources.iter().find(|entry| {
+            matches!(
+                &entry.source,
+                LibrarySource::Plugin { plugin_id: id, .. } if id == plugin_id
+            )
+        })
+    {
+        return source_from_entry(entry);
+    }
+
     let origin_kind = match song.origin {
         SongOrigin::LocalFile => "folder",
         SongOrigin::Jellyfin { .. } => "jellyfin",
         SongOrigin::Navidrome { .. } => "navidrome",
         SongOrigin::Plex { .. } => "plex",
+        SongOrigin::Plugin { .. } => "plugin",
     };
     let mut matching = config
         .library_sources

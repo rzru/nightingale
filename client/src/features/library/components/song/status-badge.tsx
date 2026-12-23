@@ -2,6 +2,8 @@ import { CheckIcon, ChevronDownIcon, CopyIcon, LoaderCircleIcon } from 'lucide-r
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { usePluginDownloadState } from '@/features/library/hooks/use-plugin-download-state';
+import { ANALYSIS_STATUS_STYLES } from '@/features/library/lib/analysis-status-styles';
 import { t } from '@/i18n';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
@@ -65,6 +67,20 @@ function FailureLog({ message }: { message: string }) {
 }
 
 export function StatusBadge({ song, queueStatus }: { song: Song; queueStatus?: QueuedStatus }) {
+  const pluginDownload = usePluginDownloadState(song);
+  if (pluginDownload !== null) {
+    return (
+      <Badge
+        variant="secondary"
+        className={cn('border-foreground/15', ANALYSIS_STATUS_STYLES.analysing)}
+      >
+        <LoaderCircleIcon className="animate-spin" />
+        {pluginDownload.pct === null
+          ? t('plugins.downloading')
+          : t('plugins.downloadingPct', { pct: Math.round(pluginDownload.pct) })}
+      </Badge>
+    );
+  }
   const status = getSongStatusInfo(song.is_analyzed, queueStatus);
   const source =
     status.isReady === true && song.transcript_source !== null

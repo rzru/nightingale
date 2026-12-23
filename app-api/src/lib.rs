@@ -1,3 +1,4 @@
+mod plugins;
 mod vendor;
 
 use std::{
@@ -714,6 +715,17 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 .map_err(|e| ApiError::internal(e.to_string()))?;
             Ok(serde_json::to_value(items).map_err(serde_err)?)
         }
+
+        // ── Plugins ──────────────────────────────────────────────────────
+        "list_plugins" => plugins::list_plugins_cmd().await,
+        "add_plugin" => plugins::add_plugin_cmd(events, payload).await,
+        "remove_plugin" => plugins::remove_plugin_cmd(events, payload).await,
+        "get_plugin_config" => plugins::get_plugin_config_cmd(payload).await,
+        "set_plugin_config" => plugins::set_plugin_config_cmd(payload).await,
+        "plugin_search" => plugins::plugin_search_cmd(payload).await,
+        "plugin_resolve" => plugins::plugin_resolve_cmd(payload).await,
+        "plugin_song" => plugins::plugin_song_cmd(payload).await,
+        "plugin_download" => plugins::plugin_download_cmd(events, payload).await,
 
         // ── Analyzer ─────────────────────────────────────────────────────
         "enqueue" => {
