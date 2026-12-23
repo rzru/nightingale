@@ -1,4 +1,19 @@
+import {
+  AudioLinesIcon,
+  MonitorPlayIcon,
+  PuzzleIcon,
+  ScrollTextIcon,
+  SlidersHorizontalIcon,
+  type LucideIcon,
+} from 'lucide-react';
+
 import { DEFAULT_PLAYBACK_SCALE } from '@/features/playback/lib/display-scale';
+import {
+  LYRICS_BACKDROP_DEFAULT,
+  LYRICS_SUNG_DEFAULT,
+  LYRICS_UNSUNG_DEFAULT,
+  rgbaString,
+} from '@/features/playback/lib/lyrics-colors';
 import {
   DEFAULT_MIC_LATENCY_COMPENSATION_SEC,
   MAX_MIC_LATENCY_COMPENSATION_SEC,
@@ -15,13 +30,56 @@ export type SettingsOption = {
   description?: TranslationKey;
 };
 
-export const SETTINGS_TABS: { value: SettingsTab; label: TranslationKey }[] = [
-  { value: 'general', label: 'settings.constants.general' },
-  { value: 'playback', label: 'settings.constants.playback' },
-  { value: 'analysis', label: 'settings.constants.analysis' },
-  { value: 'plugins', label: 'settings.constants.plugins' },
-  { value: 'log', label: 'settings.constants.log' },
+export type SettingsTabOption = {
+  value: SettingsTab;
+  label: TranslationKey;
+  description: TranslationKey;
+  icon: LucideIcon;
+};
+
+export const SETTINGS_TABS: SettingsTabOption[] = [
+  {
+    value: 'general',
+    label: 'settings.constants.general',
+    description: 'settings.tabDescriptions.general',
+    icon: SlidersHorizontalIcon,
+  },
+  {
+    value: 'playback',
+    label: 'settings.constants.playback',
+    description: 'settings.tabDescriptions.playback',
+    icon: MonitorPlayIcon,
+  },
+  {
+    value: 'analysis',
+    label: 'settings.constants.analysis',
+    description: 'settings.tabDescriptions.analysis',
+    icon: AudioLinesIcon,
+  },
+  {
+    value: 'plugins',
+    label: 'settings.constants.plugins',
+    description: 'settings.tabDescriptions.plugins',
+    icon: PuzzleIcon,
+  },
+  {
+    value: 'log',
+    label: 'settings.constants.log',
+    description: 'settings.tabDescriptions.log',
+    icon: ScrollTextIcon,
+  },
 ];
+
+export const parseSettingsTab = (value: string | null | undefined): SettingsTab =>
+  SETTINGS_TABS.find((option) => option.value === value)?.value ?? 'general';
+
+export const settingsTabOption = (tab: SettingsTab): SettingsTabOption =>
+  SETTINGS_TABS.find((option) => option.value === tab) ?? SETTINGS_TABS[0];
+
+export const settingsTabFromPath = (pathname: string): SettingsTab | null => {
+  const match = /^\/settings(?:\/([^/]+))?\/?$/.exec(pathname);
+  return match === null ? null : parseSettingsTab(match.at(1));
+};
 
 export const SEPARATORS: SettingsOption[] = [
   {
@@ -125,6 +183,9 @@ export const DEFAULTS = {
   lyrics_scale: DEFAULT_PLAYBACK_SCALE,
   pitch_graph_scale: DEFAULT_PLAYBACK_SCALE,
   lyrics_romanization_mode: 'enabled',
+  lyrics_backdrop_color: rgbaString(LYRICS_BACKDROP_DEFAULT),
+  lyrics_unsung_color: rgbaString(LYRICS_UNSUNG_DEFAULT),
+  lyrics_sung_color: rgbaString(LYRICS_SUNG_DEFAULT),
 } satisfies Pick<
   AppConfig,
   | 'separator'
@@ -147,6 +208,9 @@ export const DEFAULTS = {
   | 'lyrics_scale'
   | 'pitch_graph_scale'
   | 'lyrics_romanization_mode'
+  | 'lyrics_backdrop_color'
+  | 'lyrics_unsung_color'
+  | 'lyrics_sung_color'
 >;
 
 export const MIC_MONITOR_GAIN_STEP = 0.01;
@@ -162,24 +226,26 @@ export const VOCAL_THRESHOLD_MAX = 0.6;
 export const NUMBER_PICKER_SIZE = 16;
 
 export const NAV = {
-  tabSegment: 0,
   general: {
-    window: 1,
-    language: 2,
-    microphone: 3,
-    micMonitorGain: 4,
-    micLatency: 5,
-    micTest: 6,
+    window: 0,
+    language: 1,
+    microphone: 2,
+    micMonitorGain: 3,
+    micLatency: 4,
+    micTest: 5,
   },
   playback: {
-    background: 1,
-    mode: 2,
-    masterVolume: 3,
+    background: 0,
+    mode: 1,
+    masterVolume: 2,
+    pitchGraphScale: 3,
     lyricsVerticalPosition: 4,
     lyricsHorizontalPosition: 5,
     lyricsScale: 6,
-    pitchGraphScale: 7,
-    lyricsRomanizationMode: 8,
+    lyricsRomanizationMode: 7,
+    lyricsBackdropColor: 8,
+    lyricsUnsungColor: 9,
+    lyricsSungColor: 10,
   },
 } as const;
 
@@ -190,24 +256,24 @@ export const NAV = {
 export function getAnalysisNav(isParakeet: boolean) {
   return isParakeet
     ? {
-        separator: 1,
-        asrEngine: 2,
+        separator: 0,
+        asrEngine: 1,
         whisperModel: -1,
         beamSize: -1,
-        alignBackend: 3,
-        autoAnalyze: 4,
-        vocalThreshold: 5,
-        batchSize: 6,
+        alignBackend: 2,
+        autoAnalyze: 3,
+        vocalThreshold: 4,
+        batchSize: 5,
       }
     : {
-        separator: 1,
-        asrEngine: 2,
-        whisperModel: 3,
-        beamSize: 4,
-        alignBackend: 5,
-        autoAnalyze: 6,
-        vocalThreshold: 7,
-        batchSize: 8,
+        separator: 0,
+        asrEngine: 1,
+        whisperModel: 2,
+        beamSize: 3,
+        alignBackend: 4,
+        autoAnalyze: 5,
+        vocalThreshold: 6,
+        batchSize: 7,
       };
 }
 
@@ -216,22 +282,17 @@ export function getSettingsStops(
   isParakeet: boolean,
   hasMultiChannelInput: boolean,
 ) {
-  const tabs = SETTINGS_TABS.length;
-
   if (tab === 'general') {
-    return [tabs, 2, 2, hasMultiChannelInput ? 2 : 1, 1, 2, 2, 2];
+    return [2, 2, hasMultiChannelInput ? 2 : 1, 1, 2, 2];
   }
   if (tab === 'playback') {
-    return [tabs, 2, 1, 1, 1, 1, 1, 1, 2, 2];
+    return [2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1];
   }
-  if (tab === 'plugins') {
-    return [tabs, 2];
-  }
-  if (tab === 'log') {
-    return [tabs, 2];
+  if (tab === 'plugins' || tab === 'log') {
+    return [1];
   }
 
   return isParakeet
-    ? [tabs, 1, 1, 1, 2, 1, NUMBER_PICKER_SIZE, 2]
-    : [tabs, 1, 1, 1, NUMBER_PICKER_SIZE, 1, 2, 1, NUMBER_PICKER_SIZE, 2];
+    ? [1, 1, 1, 2, 1, NUMBER_PICKER_SIZE]
+    : [1, 1, 1, NUMBER_PICKER_SIZE, 1, 2, 1, NUMBER_PICKER_SIZE];
 }

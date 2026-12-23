@@ -76,7 +76,6 @@ export const FolderActions = ({ focusedSidebarIndex, registerCallback }: FolderA
           </div>
         </SidebarMenuItem>
       </SidebarMenu>
-      <div aria-hidden className="mx-auto mt-1 h-px w-full rounded-full bg-sidebar-border/80" />
     </SidebarGroup>
   );
 };

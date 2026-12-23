@@ -8,6 +8,7 @@ import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useDialogNav } from '@/features/menu/hooks/use-dialog-nav';
 import { useAddPlugin, useRemovePlugin } from '@/features/plugins/mutations/use-plugin-mutations';
 import { usePlugins } from '@/features/plugins/queries/use-plugins';
+import { SettingsSection } from '@/features/settings/components/settings-controls';
 import { t } from '@/i18n';
 import {
   AlertDialog,
@@ -149,7 +150,7 @@ export const PluginsManager = () => {
   const busy = addPlugin.isPending || removePlugin.isPending;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <p className="text-xs leading-normal text-muted-foreground">
         {t('plugins.description')}{' '}
         <Button
@@ -160,6 +161,7 @@ export const PluginsManager = () => {
           {t('plugins.templateLink')}
         </Button>
       </p>
+      <SettingsSection title={t('settings.sections.pluginsInstall')} />
       <FieldGroup>
         <Field>
           <Label htmlFor="plugin-github-link">{t('plugins.addPathLabel')}</Label>
@@ -190,6 +192,7 @@ export const PluginsManager = () => {
         </Field>
       </FieldGroup>
 
+      <SettingsSection title={t('settings.sections.pluginsInstalled')} />
       {isLoading ? <p className="text-muted-foreground">{t('common.loading')}</p> : null}
       {!isLoading && plugins.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('plugins.none')}</p>

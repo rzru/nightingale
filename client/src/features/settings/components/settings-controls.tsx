@@ -136,17 +136,24 @@ export function NumberButtonGroup({
   );
 }
 
-export function PageHeader() {
+export function PageHeader({ title, description }: { title: string; description: string }) {
   return (
     <div className="space-y-1">
-      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t('common.settings')}</h1>
-      <p className="text-sm text-muted-foreground">
-        {t('settings.settingsControls.setHowNightingaleLooksAndDescription')}
-      </p>
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
+      <p className="text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }
 
 export function Hint({ children }: { children: ReactNode }) {
   return <FieldDescription>{children}</FieldDescription>;
+}
+
+export function SettingsSection({ title }: { title: string }) {
+  return (
+    <div className="flex items-center gap-3 pt-2 first:pt-0">
+      <h2 className="shrink-0 text-sm font-semibold text-muted-foreground">{title}</h2>
+      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+    </div>
+  );
 }

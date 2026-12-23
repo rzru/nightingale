@@ -1,6 +1,18 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { clampPlaybackScale } from '@/features/playback/lib/display-scale';
+import {
+  DEFAULT_LYRICS_COLORS,
+  interpolateOklch,
+  lyricsNextBackdropColor,
+  lyricsNextLineColor,
+  oklchToRgb,
+  rgbaCss,
+  rgbaToOklch,
+  type LyricsColors,
+  type Oklch,
+  type RgbaColor,
+} from '@/features/playback/lib/lyrics-colors';
 import {
   usePlaybackTransportActions,
   usePlaybackTransportState,
@@ -20,21 +32,39 @@ import type { Segment, Word } from '@/types/Transcript';
 type WordStyle = {
   rgb: string;
   opacity: number;
+  oklch: Oklch;
 };
 
-const STYLES = {
-  unsung: { rgb: 'rgb(255,255,255)', opacity: 0.5 },
-  unsungEstimated: { rgb: 'rgb(255,200,100)', opacity: 0.4 },
-  sung: { rgb: 'rgb(255,255,255)', opacity: 1.0 },
-  nextLine: { rgb: 'rgb(255,255,255)', opacity: 0.35 },
-  nextLineEstimated: { rgb: 'rgb(255,200,100)', opacity: 0.25 },
-} as const;
+// Estimated timings keep the existing amber word marker.
+const ESTIMATED_TIMING_COLOR: RgbaColor = { r: 255, g: 200, b: 100, a: 1 };
 
-const unsungStyle = (word: Word): WordStyle =>
-  word.estimated === true ? STYLES.unsungEstimated : STYLES.unsung;
+const styleFromColor = (color: RgbaColor): WordStyle => ({
+  rgb: `rgb(${color.r}, ${color.g}, ${color.b})`,
+  opacity: color.a,
+  oklch: rgbaToOklch(color),
+});
 
-const nextLineStyle = (word: Word): WordStyle =>
-  word.estimated === true ? STYLES.nextLineEstimated : STYLES.nextLine;
+const createLyricsStyles = (colors: LyricsColors) => ({
+  unsung: styleFromColor(colors.unsung),
+  unsungEstimated: styleFromColor({
+    ...ESTIMATED_TIMING_COLOR,
+    a: Math.min(1, colors.unsung.a * 0.8),
+  }),
+  sung: styleFromColor(colors.sung),
+  nextLine: styleFromColor(lyricsNextLineColor(colors.unsung)),
+  nextLineEstimated: styleFromColor({
+    ...ESTIMATED_TIMING_COLOR,
+    a: Math.min(1, colors.unsung.a * 0.5),
+  }),
+});
+
+type LyricsStyles = ReturnType<typeof createLyricsStyles>;
+
+const unsungStyle = (word: Word, styles: LyricsStyles): WordStyle =>
+  word.estimated === true ? styles.unsungEstimated : styles.unsung;
+
+const nextLineStyle = (word: Word, styles: LyricsStyles): WordStyle =>
+  word.estimated === true ? styles.nextLineEstimated : styles.nextLine;
 
 function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
@@ -42,27 +72,28 @@ function lerp(a: number, b: number, t: number) {
 
 function interpolateStyle(from: WordStyle, to: WordStyle, t: number): WordStyle {
   const p = Math.max(0, Math.min(1, t));
+  const opacity = lerp(from.opacity, to.opacity, p);
   if (from.rgb === to.rgb) {
-    return { rgb: to.rgb, opacity: lerp(from.opacity, to.opacity, p) };
+    return { rgb: to.rgb, opacity, oklch: to.oklch };
   }
-  const fm = from.rgb.match(/\d+/g);
-  const tm = to.rgb.match(/\d+/g);
-  if (fm === null || tm === null) {
-    return to;
-  }
-  const r = Math.round(lerp(+fm[0], +tm[0], p));
-  const g = Math.round(lerp(+fm[1], +tm[1], p));
-  const b = Math.round(lerp(+fm[2], +tm[2], p));
+  const oklch = interpolateOklch(from.oklch, to.oklch, p);
+  const { r, g, b } = oklchToRgb(oklch);
   return {
-    rgb: `rgb(${r},${g},${b})`,
-    opacity: lerp(from.opacity, to.opacity, p),
+    rgb: `rgb(${r}, ${g}, ${b})`,
+    opacity,
+    oklch,
   };
 }
 
 // --- Per-frame DOM updates (called via rAF subscriber, no React re-renders) ---
 
-function computeWordStyle(word: Word, time: number, isActive: boolean): WordStyle {
-  const base = unsungStyle(word);
+function computeWordStyle(
+  word: Word,
+  time: number,
+  isActive: boolean,
+  styles: LyricsStyles,
+): WordStyle {
+  const base = unsungStyle(word, styles);
   if (!isActive) {
     return base;
   }
@@ -71,26 +102,33 @@ function computeWordStyle(word: Word, time: number, isActive: boolean): WordStyl
   const wEnd = word.end - WORD_HIGHLIGHT_LEAD;
 
   if (time >= wEnd) {
-    return STYLES.sung;
+    return styles.sung;
   }
   if (time >= wStart) {
-    return interpolateStyle(base, STYLES.sung, (time - wStart) / (wEnd - wStart));
+    return interpolateStyle(base, styles.sung, (time - wStart) / (wEnd - wStart));
   }
   return base;
 }
 
-function updateWordSpans(
-  spans: (HTMLSpanElement | null)[],
-  words: Word[],
-  time: number,
-  isActive: boolean,
-) {
+function updateWordSpans({
+  spans,
+  words,
+  time,
+  isActive,
+  styles,
+}: {
+  spans: (HTMLSpanElement | null)[];
+  words: Word[];
+  time: number;
+  isActive: boolean;
+  styles: LyricsStyles;
+}) {
   for (let i = 0; i < words.length; i++) {
     const span = spans[i];
     if (!span) {
       continue;
     }
-    const s = computeWordStyle(words[i], time, isActive);
+    const s = computeWordStyle(words[i], time, isActive, styles);
     span.style.color = s.rgb;
     span.style.opacity = String(s.opacity);
   }
@@ -232,6 +270,7 @@ type LyricsDisplayProps = {
   horizontalPosition?: LyricsHorizontalPosition | null;
   scale?: number | null;
   romanizationMode: LyricsRomanizationMode;
+  colors?: LyricsColors;
 };
 
 const lyricPositions = (props: LyricsDisplayProps) => ({
@@ -239,10 +278,17 @@ const lyricPositions = (props: LyricsDisplayProps) => ({
   horizontal: props.horizontalPosition ?? 'center',
 });
 
+const resolveLyricsColors = (colors?: LyricsColors): LyricsColors =>
+  colors ?? DEFAULT_LYRICS_COLORS;
+
 function LyricsDisplayImpl(props: LyricsDisplayProps) {
   const { segments, romanizationMode } = props;
   const { vertical, horizontal } = lyricPositions(props);
   const scale = clampPlaybackScale(props.scale);
+  const colors = resolveLyricsColors(props.colors);
+  const styles = useMemo(() => createLyricsStyles(colors), [colors]);
+  const backdrop = rgbaCss(colors.backdrop);
+  const nextBackdrop = rgbaCss(lyricsNextBackdropColor(colors.backdrop));
   const currentFontSize = `clamp(${1.35 * scale}rem, min(${7 * scale}svh, ${4 * scale}vw), ${2.5 * scale}rem)`;
   const nextFontSize = `clamp(${0.9 * scale}rem, min(${4.5 * scale}svh, ${2.8 * scale}vw), ${1.5 * scale}rem)`;
   const { isPlaying, paused } = usePlaybackTransportState();
@@ -294,12 +340,13 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
       updateCountdown(countdownRef.current, visibility.showCountdown, visibility.timeUntil);
       // Bridged finished lines are past every word's end, so treating them as
       // active keeps the already-sung colors instead of dropping to unsung.
-      updateWordSpans(
-        wordRefs.current,
-        visibility.segment.words,
+      updateWordSpans({
+        spans: wordRefs.current,
+        words: visibility.segment.words,
         time,
-        visibility.isActive || visibility.bridgeShortGap,
-      );
+        isActive: visibility.isActive || visibility.bridgeShortGap,
+        styles,
+      });
       appliedIdxRef.current = idx;
     };
 
@@ -334,7 +381,7 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
       cleanup();
       unsubscribe();
     };
-  }, [segments, subscribe, getCurrentTime, animate]);
+  }, [segments, subscribe, getCurrentTime, animate, styles]);
 
   // Synchronize visibility with the committed segment before paint.
   useLayoutEffect(() => {
@@ -365,8 +412,8 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
     >
       <div
         ref={containerRef}
-        className="relative max-w-full rounded-lg bg-black/40 px-3 py-2 sm:px-5 sm:py-2.5"
-        style={{ display: 'none' }}
+        className="relative max-w-full rounded-lg px-3 py-2 sm:px-5 sm:py-2.5"
+        style={{ display: 'none', backgroundColor: backdrop }}
       >
         <span ref={countdownRef} className={COUNTDOWN_CLASS} style={{ display: 'none' }} />
         {seg.words.length > 0 && (
@@ -389,7 +436,7 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
                 refSetter={(el) => {
                   wordRefs.current[wi] = el;
                 }}
-                style={STYLES.unsung}
+                style={styles.unsung}
               />
             ))}
           </p>
@@ -399,8 +446,8 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
       {nextSeg && (
         <div
           ref={nextContainerRef}
-          className="max-w-full rounded-md bg-black/25 px-3 py-1.5 sm:px-4"
-          style={{ display: 'none' }}
+          className="max-w-full rounded-md px-3 py-1.5 sm:px-4"
+          style={{ display: 'none', backgroundColor: nextBackdrop }}
         >
           <p
             className={lineClass(nextHasReading, 'leading-tight', 'gap-x-2 gap-y-0.5', horizontal)}
@@ -413,7 +460,7 @@ function LyricsDisplayImpl(props: LyricsDisplayProps) {
                 hasReading={nextHasReading}
                 isLast={wi === nextSeg.words.length - 1}
                 readingClass="text-[0.467em]"
-                style={nextLineStyle(word)}
+                style={nextLineStyle(word, styles)}
               />
             ))}
           </p>

@@ -1,5 +1,11 @@
 import type { CSSProperties } from 'react';
 
+import {
+  lyricsNextBackdropColor,
+  lyricsNextLineColor,
+  rgbaCss,
+  type LyricsColors,
+} from '@/features/playback/lib/lyrics-colors';
 import { t } from '@/i18n';
 
 type PlaybackPreviewProps = {
@@ -7,6 +13,7 @@ type PlaybackPreviewProps = {
   lyricsHorizontalPosition: string;
   lyricsScale: number;
   pitchGraphScale: number;
+  lyricsColors: LyricsColors;
 };
 
 const gridBackground: CSSProperties = {
@@ -42,8 +49,11 @@ export function PlaybackPreview({
   lyricsHorizontalPosition,
   lyricsScale,
   pitchGraphScale,
+  lyricsColors,
 }: PlaybackPreviewProps) {
   const hudPosition = lyricsVerticalPosition === 'top' ? 'bottom' : 'top';
+  const currentLyric = t('settings.playbackPreview.singLikeNobodyIsListening');
+  const nextLyric = t('settings.playbackPreview.letTheMusicCarryYouHome');
 
   return (
     <figure
@@ -111,16 +121,35 @@ export function PlaybackPreview({
         className={`pointer-events-none absolute inset-x-[3%] z-10 flex flex-col gap-[0.8cqh] ${verticalClass(lyricsVerticalPosition)} ${horizontalClass(lyricsHorizontalPosition)}`}
       >
         <div
-          className="max-w-[78%] rounded-[0.7cqh] bg-black/45 px-[1.1cqh] py-[0.7cqh] leading-tight font-bold text-white shadow-lg"
-          style={{ fontSize: `${3.7037 * lyricsScale}cqh` }}
+          className="max-w-[78%] rounded-[0.7cqh] px-[1.1cqh] py-[0.7cqh] leading-tight font-bold shadow-lg"
+          style={{
+            backgroundColor: rgbaCss(lyricsColors.backdrop),
+            fontSize: `${3.7037 * lyricsScale}cqh`,
+          }}
         >
-          {t('settings.playbackPreview.singLikeNobodyIsListening')}
+          <span className="relative inline-block">
+            <span style={{ color: rgbaCss(lyricsColors.unsung) }}>{currentLyric}</span>
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 overflow-hidden"
+              style={{
+                color: rgbaCss(lyricsColors.sung),
+                clipPath: 'inset(0 45% 0 0)',
+              }}
+            >
+              {currentLyric}
+            </span>
+          </span>
         </div>
         <div
-          className="max-w-[78%] rounded-[0.5cqh] bg-black/30 px-[0.9cqh] py-[0.5cqh] leading-tight text-white/40"
-          style={{ fontSize: `${2.2222 * lyricsScale}cqh` }}
+          className="max-w-[78%] rounded-[0.5cqh] px-[0.9cqh] py-[0.5cqh] leading-tight"
+          style={{
+            backgroundColor: rgbaCss(lyricsNextBackdropColor(lyricsColors.backdrop)),
+            color: rgbaCss(lyricsNextLineColor(lyricsColors.unsung)),
+            fontSize: `${2.2222 * lyricsScale}cqh`,
+          }}
         >
-          {t('settings.playbackPreview.letTheMusicCarryYouHome')}
+          {nextLyric}
         </div>
       </div>
     </figure>

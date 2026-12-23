@@ -6,7 +6,7 @@
  * presentational tree that consumes the playback contexts via hooks.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { PlaybackOptions, PlaybackProgress } from '@/bridge/playback-remote';
 import type { PlaybackPlayer } from '@/bridge/playback-session';
@@ -32,6 +32,7 @@ import {
   usePlaybackRemoteControls,
   usePlaybackRemotePublisher,
 } from '@/features/playback/hooks/use-playback-remote-controls';
+import { lyricsColorsFromConfig } from '@/features/playback/lib/lyrics-colors';
 import { playbackActions, playbackExitLabelKey } from '@/features/playback/lib/playback-actions';
 import { FLAVORS, videoFlavorLabel } from '@/features/playback/lib/video-flavor';
 import {
@@ -68,6 +69,7 @@ function displaySettings(config: AppConfig | null) {
     lyricsScale: config?.lyrics_scale,
     pitchGraphScale: config?.pitch_graph_scale,
     lyricsRomanizationMode: config?.lyrics_romanization_mode ?? 'enabled',
+    lyricsColors: lyricsColorsFromConfig(config),
   };
 }
 
@@ -97,13 +99,15 @@ function PlaybackLayout({
   const mic = usePlaybackMicState();
   const micActions = usePlaybackMicActions();
   const persistConfig = usePlaybackConfigPersist(config);
+  const display = useMemo(() => displaySettings(config), [config]);
   const {
     lyricsVerticalPosition,
     lyricsHorizontalPosition,
     lyricsScale,
     pitchGraphScale,
     lyricsRomanizationMode,
-  } = displaySettings(config);
+    lyricsColors,
+  } = display;
   const hudPosition = lyricsVerticalPosition === 'top' ? 'bottom' : 'top';
   const sessionWindowControls = sessionPlayback && isTauri;
 
@@ -248,6 +252,7 @@ function PlaybackLayout({
         horizontalPosition={lyricsHorizontalPosition}
         scale={lyricsScale}
         romanizationMode={lyricsRomanizationMode}
+        colors={lyricsColors}
       />
 
       {!started && <LoadingScreen song={song} />}

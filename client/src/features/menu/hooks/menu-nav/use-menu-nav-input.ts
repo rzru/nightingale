@@ -26,7 +26,30 @@ function hasInput(action: NavAction): boolean {
   return action.up || action.down || action.left || action.right || action.confirm || action.back;
 }
 
-export function useMenuNavInput({ menuFocus, refs, lock, scrollToSong }: UseMenuNavInputOptions) {
+function shouldIgnoreInput({
+  action,
+  overlayOpen,
+  panel,
+  settingsPage,
+}: {
+  action: NavAction;
+  overlayOpen: boolean;
+  panel: MenuFocus['panel'];
+  settingsPage: boolean;
+}): boolean {
+  if (overlayOpen || !hasInput(action) || panel === 'songDetails') {
+    return true;
+  }
+  return settingsPage && panel !== 'sidebar';
+}
+
+export function useMenuNavInput({
+  menuFocus,
+  refs,
+  lock,
+  scrollToSong,
+  settingsPage = false,
+}: UseMenuNavInputOptions) {
   const { activate, actionsRef } = menuFocus;
 
   useNavInput(
@@ -66,10 +89,12 @@ export function useMenuNavInput({ menuFocus, refs, lock, scrollToSong }: UseMenu
           }
         };
 
-        const ignoreInput =
-          refs.overlayOpenRef.current ||
-          !hasInput(action) ||
-          menuFocus.focus.panel === 'songDetails';
+        const ignoreInput = shouldIgnoreInput({
+          action,
+          overlayOpen: refs.overlayOpenRef.current,
+          panel: menuFocus.focus.panel,
+          settingsPage,
+        });
         if (ignoreInput || handleBack()) {
           return;
         }
@@ -89,7 +114,7 @@ export function useMenuNavInput({ menuFocus, refs, lock, scrollToSong }: UseMenu
 
         handleDirectionalInput();
       },
-      [actionsRef, activate, lock, menuFocus, refs, scrollToSong],
+      [actionsRef, activate, lock, menuFocus, refs, scrollToSong, settingsPage],
     ),
   );
 }

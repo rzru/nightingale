@@ -4,6 +4,7 @@ import type { MenuFocusContextValue } from '@/features/menu/providers/menu-focus
 
 export type UseMenuNavOptions = {
   overlayOpen: boolean;
+  settingsPage?: boolean;
   onBack: () => void;
 };
 
@@ -22,4 +23,5 @@ export type MenuNavHookOptions = {
   menuFocus: MenuFocusContextValue;
   refs: MenuNavRefs;
   lock: MenuNavLock;
+  settingsPage?: boolean;
 };

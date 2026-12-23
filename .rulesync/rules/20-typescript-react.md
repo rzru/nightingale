@@ -31,7 +31,9 @@ globs:
 - Do not silence exhaustive dependency checks. Stabilize values only when identity has real semantics, not as blanket optimization.
 - Keep karaoke/domain behavior outside presentation components and transport calls behind typed bridge adapters. Shared UI must work in browser and Tauri environments.
 - Use TanStack React Query for asynchronous server/native reads and mutations. Use Jotai or context for cohesive local interaction/playback state, not as duplicate remote caches. Scope polling to mounted surfaces.
-- Use semantic HTML, labeled controls, keyboard and gamepad-compatible interaction where applicable, visible focus, stable domain keys, meaningful alternative text, and safe external links. Accessibility failures are correctness failures.
+- Use semantic HTML, labeled controls, visible focus, stable domain keys, meaningful alternative text, and safe external links. Accessibility failures are correctness failures.
+- Every new or changed surface — including sidebar navigation, settings pages, dialogs, menus, footer controls, and modal buttons — must remain fully keyboard- and gamepad-navigable through the shared navigation/focus system, with visible focus rings, directional movement, confirm, and back behavior. Never rely on pointer or hover alone.
+- Keyboard and gamepad navigability is the default and is never silently optional. If a surface genuinely cannot support keyboard and gamepad navigation, explicitly ask the user whether that exception is acceptable instead of guessing or assuming one.
 - Playback and audio-reactive interfaces must honor reduced motion and remain understandable without animation, color, audio, hover, or precise pointer input.
 - Represent loading, empty, offline, denied-permission, unavailable-device, and error states explicitly when possible.
 - Use compact tables with inline row actions for repeated management records in settings and dialogs. Do not render settings management lists as card grids unless the user explicitly asks for cards.

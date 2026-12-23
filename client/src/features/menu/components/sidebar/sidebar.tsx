@@ -1,30 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { useLocation } from 'react-router';
 
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
+import { settingsTabFromPath } from '@/features/settings/components/constants';
 import {
   Sidebar as ShadCnSidebar,
   SidebarFooter,
   SidebarProvider,
-  SidebarSeparator,
 } from '@/shared/components/ui/sidebar';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 
 import { Actions } from './actions';
 import { Header } from './header';
-import { MainNavigation } from './main-navigation';
+import { SidebarContent, type SidebarCallback, type SidebarSubCallback } from './sidebar-content';
+import { SidebarDivider } from './sidebar-divider';
 import { Stats } from './stats';
 
 const REMOTE_SLOT_INDEX = 0;
 const THEME_SLOT_INDEX = REMOTE_SLOT_INDEX + 1;
 const FOLDER_SLOT_INDEX = THEME_SLOT_INDEX + 1;
 const MAIN_NAV_BASE_INDEX = FOLDER_SLOT_INDEX + 1;
-
-type SidebarCallback = () => void;
-type SidebarSubCallback = (subIndex: number) => void;
+const SETTINGS_NAV_BASE_INDEX = THEME_SLOT_INDEX + 1;
 
 export const Sidebar = ({ children }: PropsWithChildren<{}>) => {
+  const location = useLocation();
+  const settingsTab = settingsTabFromPath(location.pathname);
   const { focus, actionsRef, setFocus } = useMenuFocus();
-  const [mainNavigationCallbacks, setMainNavigationCallbacks] = useState<SidebarCallback[]>([]);
+  const [navigationCallbacks, setNavigationCallbacks] = useState<SidebarCallback[]>([]);
 
   const focusRef = useLatestRef(focus);
   const remoteCallbackRef = useRef<SidebarCallback | null>(null);
@@ -33,7 +35,9 @@ export const Sidebar = ({ children }: PropsWithChildren<{}>) => {
   const cacheCallbackRef = useRef<SidebarSubCallback | null>(null);
   const actionsCallbackRef = useRef<SidebarCallback | null>(null);
 
-  const cacheSlotIndex = MAIN_NAV_BASE_INDEX + mainNavigationCallbacks.length;
+  const settingsActive = settingsTab !== null;
+  const navBaseIndex = settingsActive ? SETTINGS_NAV_BASE_INDEX : MAIN_NAV_BASE_INDEX;
+  const cacheSlotIndex = navBaseIndex + navigationCallbacks.length;
   const actionsSlotIndex = cacheSlotIndex + 1;
   const sidebarCount = actionsSlotIndex + 1;
 
@@ -45,8 +49,8 @@ export const Sidebar = ({ children }: PropsWithChildren<{}>) => {
     themeCallbackRef.current = callback;
   }, []);
 
-  const registerMainNavigationCallbacks = useCallback((callbacks: SidebarCallback[]) => {
-    setMainNavigationCallbacks(callbacks);
+  const registerNavigationCallbacks = useCallback((callbacks: SidebarCallback[]) => {
+    setNavigationCallbacks(callbacks);
   }, []);
 
   const registerFolderCallback = useCallback((callback: SidebarSubCallback | null) => {
@@ -65,12 +69,14 @@ export const Sidebar = ({ children }: PropsWithChildren<{}>) => {
     () => [
       () => remoteCallbackRef.current?.(),
       () => themeCallbackRef.current?.(),
-      () => folderCallbackRef.current?.(focusRef.current.sidebarSubIndex),
-      ...mainNavigationCallbacks,
+      ...(settingsActive
+        ? []
+        : [() => folderCallbackRef.current?.(focusRef.current.sidebarSubIndex)]),
+      ...navigationCallbacks,
       () => cacheCallbackRef.current?.(focusRef.current.sidebarSubIndex),
       () => actionsCallbackRef.current?.(),
     ],
-    [focusRef, mainNavigationCallbacks],
+    [focusRef, navigationCallbacks, settingsActive],
   );
   const confirmSidebarSlot = useCallback(
     (index: number) => sidebarCallbacks.at(index)?.(),
@@ -106,9 +112,10 @@ export const Sidebar = ({ children }: PropsWithChildren<{}>) => {
           registerThemeCallback={registerThemeCallback}
         />
 
-        <MainNavigation
-          baseIndex={MAIN_NAV_BASE_INDEX}
-          registerCallbacks={registerMainNavigationCallbacks}
+        <SidebarContent
+          settingsTab={settingsTab}
+          baseIndex={navBaseIndex}
+          registerCallbacks={registerNavigationCallbacks}
           folderFocusedSidebarIndex={FOLDER_SLOT_INDEX}
           registerFolderCallback={registerFolderCallback}
         />
@@ -118,7 +125,7 @@ export const Sidebar = ({ children }: PropsWithChildren<{}>) => {
             cacheFocusedSidebarIndex={cacheSlotIndex}
             registerCacheCallback={registerCacheCallback}
           />
-          <SidebarSeparator />
+          <SidebarDivider />
           <Actions
             focusedSidebarIndex={actionsSlotIndex}
             registerCallback={registerActionsCallback}

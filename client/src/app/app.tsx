@@ -46,7 +46,7 @@ const InnerWrapper = () => (
           <Routes>
             <Route path="/" element={<MenuLayout />}>
               <Route index element={<LibraryPage />} />
-              <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/:tab?" element={<SettingsPage />} />
             </Route>
             <Route path="/playback" element={<Playback />} />
             <Route path="/timing/:fileHash" element={<TimingEditorPage />} />

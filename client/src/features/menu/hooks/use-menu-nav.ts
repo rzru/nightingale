@@ -8,7 +8,7 @@ import { useNavLock } from './menu-nav/use-nav-lock';
 import { useScrollToSong } from './menu-nav/use-scroll-to-song';
 import { useTabPanelSwitch } from './menu-nav/use-tab-panel-switch';
 
-export function useMenuNav({ overlayOpen, onBack }: UseMenuNavOptions) {
+export function useMenuNav({ overlayOpen, onBack, settingsPage = false }: UseMenuNavOptions) {
   const menuFocus = useMenuFocus();
   const refs = useMenuNavRefs({ overlayOpen, onBack });
   const lock = useNavLock();
@@ -16,5 +16,5 @@ export function useMenuNav({ overlayOpen, onBack }: UseMenuNavOptions) {
 
   useMouseMenuFocus({ menuFocus, refs, lock });
   useTabPanelSwitch({ menuFocus, refs, lock });
-  useMenuNavInput({ menuFocus, refs, lock, scrollToSong });
+  useMenuNavInput({ menuFocus, refs, lock, scrollToSong, settingsPage });
 }

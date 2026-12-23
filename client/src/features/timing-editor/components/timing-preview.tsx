@@ -4,6 +4,7 @@ import { LyricsDisplay } from '@/features/playback/components/lyrics-display';
 import { ShaderVisualizer } from '@/features/playback/components/shader-visualizer';
 import { composeCustomFragment } from '@/features/playback/components/shaders';
 import type { AudioPlayer } from '@/features/playback/hooks/use-audio-player';
+import { lyricsColorsFromConfig } from '@/features/playback/lib/lyrics-colors';
 import {
   PlaybackTransportBridge,
   type PlaybackTransportActions,
@@ -25,6 +26,7 @@ const NEUTRAL_FRAGMENT = composeCustomFragment(neutralFragment);
 export const TimingPreview = ({ segments, player }: TimingPreviewProps) => {
   const { data: config } = useConfig();
   const displaySegments = useMemo(() => splitLongSegments(segments), [segments]);
+  const lyricsColors = useMemo(() => lyricsColorsFromConfig(config), [config]);
   const [reducedMotion, setReducedMotion] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -89,6 +91,7 @@ export const TimingPreview = ({ segments, player }: TimingPreviewProps) => {
           horizontalPosition={config?.lyrics_horizontal_position}
           scale={config?.lyrics_scale}
           romanizationMode={config?.lyrics_romanization_mode ?? 'enabled'}
+          colors={lyricsColors}
         />
       </PlaybackTransportBridge>
     </div>
