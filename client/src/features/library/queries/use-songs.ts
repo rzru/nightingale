@@ -25,6 +25,7 @@ type RawLibraryFilter = Pick<
   | 'status'
   | 'transcript_source'
   | 'source_id'
+  | 'language'
 >;
 
 const buildLibraryMenuFilters = (filter: RawLibraryFilter): LibraryMenuFilters => ({
@@ -37,6 +38,7 @@ const buildLibraryMenuFilters = (filter: RawLibraryFilter): LibraryMenuFilters =
   status: filter.status ?? null,
   transcript_source: filter.transcript_source ?? null,
   source_id: filter.source_id ?? null,
+  language: filter.language ?? null,
   search: null,
 });
 
@@ -70,8 +72,18 @@ export const useSongs = () => {
   const { data: config } = useConfig();
   const { search } = useSearch();
   const filter = useLibraryFilter();
-  const { artist, album, genre, playlist, folder, query, status, transcript_source, source_id } =
-    filter;
+  const {
+    artist,
+    album,
+    genre,
+    playlist,
+    folder,
+    query,
+    status,
+    transcript_source,
+    source_id,
+    language,
+  } = filter;
   const sort = config?.song_list_sort ?? [];
 
   return useInfiniteQuery({
@@ -87,6 +99,7 @@ export const useSongs = () => {
       status,
       transcript_source,
       source_id,
+      language,
       sort,
     ],
     queryFn: ({ pageParam = 0 }: { pageParam?: number }) => {

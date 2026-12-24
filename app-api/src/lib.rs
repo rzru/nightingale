@@ -738,6 +738,11 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 .map_err(|e| ApiError::internal(e.to_string()))?;
             Ok(serde_json::to_value(items).map_err(serde_err)?)
         }
+        "load_distinct_languages" => {
+            let languages: Vec<String> = app_core::load_distinct_languages()
+                .map_err(|e| ApiError::internal(e.to_string()))?;
+            Ok(serde_json::to_value(languages).map_err(serde_err)?)
+        }
 
         // ── Plugins ──────────────────────────────────────────────────────
         "list_plugins" => plugins::list_plugins_cmd().await,

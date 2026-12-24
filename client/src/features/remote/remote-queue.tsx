@@ -50,6 +50,7 @@ const REMOTE_FILTERS: LibraryMenuFilters = {
   search: null,
   folder: null,
   source_id: null,
+  language: null,
 };
 const PAGE_SIZE = 25;
 const MIN_SEARCH_LENGTH = 2;

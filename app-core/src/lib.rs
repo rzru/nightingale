@@ -42,7 +42,9 @@ pub use cache::{
 };
 pub use config::{AppConfig, LibrarySource, LibrarySourceEntry, WindowState};
 pub use library_db::{init_library, library_db_path};
-pub use library_menu::{LibraryMenuItem, LibraryMenuItems, load_library_menu_items};
+pub use library_menu::{
+    LibraryMenuItem, LibraryMenuItems, load_distinct_languages, load_library_menu_items,
+};
 pub use library_model::{
     LibraryMenuFilters, LoadSongsParams, SongSort, SongSortColumn, SongTarget, SongsMeta,
     SongsStore, SortDirection,

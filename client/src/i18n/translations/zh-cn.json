@@ -891,5 +891,11 @@
   "library.songDetails.actionsSection.categoryLibrary": "歌曲与曲库",
   "library.songDetails.actionsSection.expandCategory": "展开{{value1}}",
   "library.songDetails.actionsSection.collapseCategory": "收起{{value1}}",
-  "library.songDetails.actionsSection.categoryDanger": "危险操作"
+  "library.songDetails.actionsSection.categoryDanger": "危险操作",
+  "library.filterSheet.title": "筛选",
+  "library.filterSheet.clearAll": "清除全部",
+  "library.libraryToolbar.filters": "筛选",
+  "library.libraryToolbar.filterByLanguage": "按语言筛选",
+  "library.libraryToolbar.language": "语言",
+  "library.libraryToolbar.allLanguages": "所有语言"
 }

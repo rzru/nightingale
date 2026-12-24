@@ -34,3 +34,7 @@ pub struct LibraryMenuItems {
 pub fn load_library_menu_items() -> Result<LibraryMenuItems, crate::error::NightingaleError> {
     crate::library_db::query_library_menu_items()
 }
+
+pub fn load_distinct_languages() -> Result<Vec<String>, crate::error::NightingaleError> {
+    crate::library_db::load_distinct_languages()
+}

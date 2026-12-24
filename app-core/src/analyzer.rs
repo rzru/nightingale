@@ -16,7 +16,10 @@ use crate::error::NightingaleError;
 use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
 use crate::lyrics::{fetch_lrclib_lyrics, write_lyrics_file};
-use crate::song::{Song, SongOrigin, TranscriptSource, compute_file_hash, read_transcript_meta};
+use crate::song::{
+    Song, SongOrigin, TranscriptSource, compute_file_hash, normalize_language_option,
+    read_transcript_meta,
+};
 use crate::source::{remote_media_path, source_for_song};
 
 // ─── Analysis queue (persisted to disk) ──────────────────────────────
@@ -453,7 +456,7 @@ pub(crate) fn update_song_analyzed(
         return false;
     };
     song.is_analyzed = is_analyzed;
-    song.language = language;
+    song.language = normalize_language_option(language);
     song.transcript_source = transcript_source;
     if is_analyzed {
         song.key = key;

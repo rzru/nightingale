@@ -9,6 +9,7 @@ export const PLAYBACK_PROGRESS = ['playback-progress'];
 export const PLAYBACK_OPTIONS = ['playback-options'];
 export const SONGS = ['songs'];
 export const SONGS_META = ['songs-meta'];
+export const SONG_LANGUAGES = ['song-languages'];
 export const ANALYSIS_QUEUE = ['analysis-queue'];
 export const MENU = ['menu'];
 export const UPDATER = ['updater'];

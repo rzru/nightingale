@@ -41,8 +41,18 @@ const withoutAnalysisCache = (song: Song): Song => ({
 
 export const useAnalysis = () => {
   const queryClient = useQueryClient();
-  const { artist, album, genre, playlist, folder, query, status, transcript_source, source_id } =
-    useLibraryFilter();
+  const {
+    artist,
+    album,
+    genre,
+    playlist,
+    folder,
+    query,
+    status,
+    transcript_source,
+    source_id,
+    language,
+  } = useLibraryFilter();
   const { search } = useSearch();
 
   return useMemo(() => {
@@ -56,6 +66,7 @@ export const useAnalysis = () => {
       status,
       transcript_source,
       source_id,
+      language,
       search: search || null,
     });
 
@@ -156,12 +167,13 @@ export const useAnalysis = () => {
         invalidateSongs,
       ),
       reanalyzeTranscript: wrap(
-        (fileHash: string, language?: string) => reanalyzeTranscript(one(fileHash), language),
+        (fileHash: string, songLanguage?: string) =>
+          reanalyzeTranscript(one(fileHash), songLanguage),
         invalidateSongs,
       ),
       reanalyzeFull: wrap((fileHash: string) => reanalyzeFull(one(fileHash)), invalidateSongs),
       realign: wrap(
-        (fileHash: string, language?: string) => realign(one(fileHash), language),
+        (fileHash: string, songLanguage?: string) => realign(one(fileHash), songLanguage),
         invalidateSongs,
       ),
       realignAll: wrapBulk(
@@ -191,7 +203,7 @@ export const useAnalysis = () => {
       reanalyzeAllTranscript: wrapBulk(
         BulkActionKind.Queued,
         'library.analysis.actions.refetchingLyrics',
-        (language?: string) => reanalyzeTranscript(filtered(), language),
+        (songLanguage?: string) => reanalyzeTranscript(filtered(), songLanguage),
         invalidateSongs,
       ),
       reanalyzeAllForceTranscribe: wrapBulk(
@@ -212,6 +224,7 @@ export const useAnalysis = () => {
     status,
     transcript_source,
     source_id,
+    language,
     search,
   ]);
 };

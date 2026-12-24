@@ -14,7 +14,7 @@ use ts_rs::TS;
 
 use crate::cache::CacheDir;
 use crate::error::NightingaleError;
-use crate::song::{Song, TranscriptSource, compute_file_hash};
+use crate::song::{Song, TranscriptSource, compute_file_hash, normalize_language};
 
 /// Parsed USDX file, reduced to the fields that drive transcript synthesis and
 /// sibling-file resolution. Note kinds (golden / freestyle / rap / …) and unread
@@ -121,7 +121,7 @@ fn parse_usdx_str(content: &str) -> Result<UsdxFile, NightingaleError> {
                         language = value
                             .split(',')
                             .next()
-                            .map(|s| s.trim().to_string())
+                            .map(|s| normalize_language(s.trim()))
                             .filter(|s| !s.is_empty());
                     }
                     "EDITION" => {

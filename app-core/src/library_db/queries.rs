@@ -19,7 +19,8 @@ use super::connection::with_conn;
 use super::migrations::{is_song_migration_in_progress, song_migration_done, song_migration_total};
 use super::schema::{analysis_queue, library_meta, playlist_songs, playlists, songs};
 use super::sql_functions::{
-    CastInteger, CastOpen, NoCase, instr, json_extract_text, normalize_search, search_normalize,
+    CastInteger, CastOpen, NoCase, NoCaseNullable, instr, json_extract_text, normalize_search,
+    search_normalize,
 };
 type SongQuery = songs::BoxedQuery<'static, Sqlite>;
 
@@ -224,6 +225,13 @@ fn filtered_songs(
         .filter(|value| !value.is_empty())
     {
         query = query.filter(songs::transcript_source.eq(source.to_string()));
+    }
+    if let Some(lang) = filters
+        .language
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        query = query.filter(NoCaseNullable::new(songs::language).eq(lang.to_string()));
     }
     if let Some(words) = filters.search.as_deref().and_then(search_words_from_query) {
         query = apply_search(query, &words);
@@ -567,6 +575,29 @@ fn folder_prefixes<'a>(path: &'a str, root: &str) -> Vec<(&'a str, &'a str)> {
         }
     }
     folders
+}
+
+/// Distinct, non-empty languages present in the library, ordered case-insensitively.
+pub(crate) fn load_distinct_languages() -> Result<Vec<String>, NightingaleError> {
+    with_conn(|conn| {
+        let rows = songs::table
+            .select(songs::language)
+            .filter(songs::language.is_not_null())
+            .distinct()
+            .order(NoCaseNullable::new(songs::language))
+            .load::<Option<String>>(conn)?;
+        Ok(rows
+            .into_iter()
+            .flatten()
+            .filter(|lang| {
+                !lang.is_empty()
+                    && !matches!(
+                        lang.to_ascii_lowercase().as_str(),
+                        "un" | "und" | "unk" | "unknown"
+                    )
+            })
+            .collect())
+    })
 }
 
 pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, NightingaleError> {

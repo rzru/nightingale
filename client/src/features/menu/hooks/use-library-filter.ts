@@ -18,6 +18,7 @@ export const useLibraryFilter = () => {
     status: filter.status,
     transcript_source: filter.transcript_source,
     source_id: filter.source_id,
+    language: filter.language,
     search: filter.search,
     setLibraryFilter,
   };

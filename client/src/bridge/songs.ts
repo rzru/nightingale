@@ -25,6 +25,10 @@ export const loadSongsMeta = async (): Promise<SongsMeta> => {
   return await invoke<SongsMeta>('load_songs_meta');
 };
 
+export const loadDistinctLanguages = async (): Promise<string[]> => {
+  return await invoke<string[]>('load_distinct_languages');
+};
+
 export const loadAnalysisQueue = async (): Promise<AnalysisQueue> => {
   return await invoke<AnalysisQueue>('load_analysis_queue');
 };

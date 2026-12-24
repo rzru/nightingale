@@ -98,6 +98,47 @@ impl SongOrigin {
     }
 }
 
+const LANGUAGE_ALIASES: &[(&str, &str)] = &[
+    ("arabic", "ar"),
+    ("cantonese", "yue"),
+    ("chinese", "zh"),
+    ("czech", "cs"),
+    ("dutch", "nl"),
+    ("english", "en"),
+    ("french", "fr"),
+    ("german", "de"),
+    ("hindi", "hi"),
+    ("hungarian", "hu"),
+    ("italian", "it"),
+    ("japanese", "ja"),
+    ("korean", "ko"),
+    ("mandarin", "zh"),
+    ("mandarin chinese", "zh"),
+    ("polish", "pl"),
+    ("portuguese", "pt"),
+    ("romanian", "ro"),
+    ("russian", "ru"),
+    ("spanish", "es"),
+    ("swedish", "sv"),
+    ("turkish", "tr"),
+    ("ukrainian", "uk"),
+];
+
+/// Canonicalize language names from USDX/legacy metadata to ISO codes.
+pub(crate) fn normalize_language(language: &str) -> String {
+    let lower = language.trim().to_ascii_lowercase();
+    LANGUAGE_ALIASES
+        .iter()
+        .find_map(|(name, code)| (*name == lower).then_some((*code).to_string()))
+        .unwrap_or(lower)
+}
+
+pub(crate) fn normalize_language_option(language: Option<String>) -> Option<String> {
+    language
+        .map(|value| normalize_language(&value))
+        .filter(|value| !value.is_empty())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Song {
@@ -435,7 +476,7 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Nigh
         duration_secs: meta.duration_secs,
         album_art_path: extract_nge_cover(&nge, cache),
         is_analyzed: meta.is_analyzed,
-        language: meta.language,
+        language: normalize_language_option(meta.language),
         transcript_source: meta.transcript_source,
         key: meta.key,
         override_key: meta.override_key,
@@ -500,7 +541,7 @@ pub(crate) fn try_read_transcript_meta(cache: &CacheDir, hash: &str) -> Option<T
     };
     Some(TranscriptMetaInfo {
         source,
-        language: parsed.language,
+        language: normalize_language_option(parsed.language),
         key: parsed.key,
         tempo: parsed.tempo,
         no_stems: parsed.no_stems,

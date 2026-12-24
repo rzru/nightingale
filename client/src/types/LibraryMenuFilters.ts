@@ -17,4 +17,8 @@ export type LibraryMenuFilters = {
    * Configured source entry selected in the toolbar source filter.
    */
   source_id: string | null;
+  /**
+   * ISO language code (e.g. "en", "ja") selected in the filter sheet.
+   */
+  language: string | null;
 };

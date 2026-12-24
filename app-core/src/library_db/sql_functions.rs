@@ -4,6 +4,7 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 pub(crate) type NullableText = Nullable<Text>;
 
 diesel::postfix_operator!(NoCase, " COLLATE NOCASE", Text, backend: diesel::sqlite::Sqlite);
+diesel::postfix_operator!(NoCaseNullable, " COLLATE NOCASE", Nullable<Text>, backend: diesel::sqlite::Sqlite);
 diesel::prefix_operator!(CastOpen, "CAST(", Double, backend: diesel::sqlite::Sqlite);
 diesel::postfix_operator!(CastInteger, " AS INTEGER)", BigInt, backend: diesel::sqlite::Sqlite);
 

@@ -891,5 +891,11 @@
   "library.songDetails.actionsSection.categoryLibrary": "Song & library",
   "library.songDetails.actionsSection.expandCategory": "Expand {{value1}}",
   "library.songDetails.actionsSection.collapseCategory": "Collapse {{value1}}",
-  "library.songDetails.actionsSection.categoryDanger": "Danger zone"
+  "library.songDetails.actionsSection.categoryDanger": "Danger zone",
+  "library.filterSheet.title": "Filters",
+  "library.filterSheet.clearAll": "Clear all",
+  "library.libraryToolbar.filters": "Filters",
+  "library.libraryToolbar.filterByLanguage": "Filter by language",
+  "library.libraryToolbar.language": "Language",
+  "library.libraryToolbar.allLanguages": "All languages"
 }

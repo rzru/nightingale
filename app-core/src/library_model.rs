@@ -51,6 +51,9 @@ pub struct LibraryMenuFilters {
     /// Configured source entry selected in the toolbar source filter.
     #[serde(default)]
     pub source_id: Option<String>,
+    /// ISO language code (e.g. "en", "ja") selected in the filter sheet.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

@@ -21,6 +21,7 @@ export const EMPTY_LIBRARY_FILTER: LibraryMenuFilters = {
   search: null,
   folder: null,
   source_id: null,
+  language: null,
 };
 
 const HOT_FILTERS: Record<string, LibraryMenuFilters> = {
