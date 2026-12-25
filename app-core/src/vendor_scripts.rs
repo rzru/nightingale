@@ -5,6 +5,7 @@ const SERVER_PY: &str = include_str!("../analyzer/server.py");
 const PIPELINE_PY: &str = include_str!("../analyzer/pipeline.py");
 const KEY_DETECT_PY: &str = include_str!("../analyzer/key_detect.py");
 const STEMS_PY: &str = include_str!("../analyzer/stems.py");
+const OPENVINO_ROFORMER_PY: &str = include_str!("../analyzer/openvino_roformer.py");
 const TRANSCRIBE_PY: &str = include_str!("../analyzer/transcribe.py");
 const ALIGN_PY: &str = include_str!("../analyzer/align.py");
 const CTC_ALIGN_PY: &str = include_str!("../analyzer/ctc_align.py");
@@ -25,6 +26,7 @@ const FILES: &[(&str, &str)] = &[
     ("pipeline.py", PIPELINE_PY),
     ("key_detect.py", KEY_DETECT_PY),
     ("stems.py", STEMS_PY),
+    ("openvino_roformer.py", OPENVINO_ROFORMER_PY),
     ("transcribe.py", TRANSCRIBE_PY),
     ("align.py", ALIGN_PY),
     ("ctc_align.py", CTC_ALIGN_PY),

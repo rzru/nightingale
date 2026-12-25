@@ -37,6 +37,6 @@ The Python analyzer uses PyTorch and auto-detects the best backend:
 
 <br />
 
-The UVR Karaoke model uses ONNX Runtime and enables CUDA acceleration automatically on NVIDIA GPUs, or CoreML on Apple Silicon.
+The UVR Karaoke model runs on PyTorch and uses CUDA on NVIDIA GPUs or MPS on Apple Silicon. On Linux and Windows with an Intel processor and no NVIDIA GPU it runs through [OpenVINO](https://docs.openvino.ai/) instead, which makes separation with it about twice as fast (Demucs runs as before). The model is converted once, on the first analysis.
 
 A song typically takes 2–5 minutes on GPU, 10–20 minutes on CPU.

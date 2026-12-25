@@ -1,6 +1,8 @@
 """Stem separation: lead vocals + instrumental."""
 
+import gc
 import os
+from contextlib import contextmanager
 
 import numpy as np
 import soundfile as sf
@@ -8,6 +10,7 @@ import torch
 
 from audio import run_ffmpeg
 from gpu import gpu_model
+from openvino_roformer import OpenVINOError, accelerate
 from whisper_compat import progress
 
 KARAOKE_MODEL = "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"
@@ -106,6 +109,32 @@ def _resolve_separator_output(output_files: list[str], work_dir: str, stem_tag: 
     return None
 
 
+@contextmanager
+def _chunk_progress(first_pct: int, last_pct: int):
+    """Send a progress event for each chunk audio-separator separates.
+
+    It only reports its chunk loop through tqdm on stderr. On a slow CPU that
+    loop runs for over an hour, and the app treats the silent analyzer as hung.
+    """
+    # TODO: drop this once audio-separator offers a progress callback:
+    # https://github.com/nomadkaraoke/python-audio-separator/issues/354
+    from audio_separator.separator.architectures import mdxc_separator
+
+    tqdm = mdxc_separator.tqdm
+
+    def reporting_tqdm(chunks, **kwargs):
+        for done, chunk in enumerate(tqdm(chunks, **kwargs), 1):
+            yield chunk
+            progress(first_pct + (last_pct - first_pct) * done // len(chunks), "")
+
+    mdxc_separator.tqdm = reporting_tqdm
+    try:
+        yield
+    finally:
+        mdxc_separator.tqdm = tqdm
+
+
+@_chunk_progress(20, 49)
 def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple[str, str]:
     """Separate lead vocals from everything else using the UVR karaoke model.
 
@@ -117,18 +146,35 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
     from audio_separator.separator import Separator
 
     with gpu_model("uvr-karaoke") as held:
+
+        def load_separator():
+            separator = Separator(
+                model_file_dir=models_dir,
+                output_dir=work_dir,
+            )
+            held.append(separator)
+            separator.load_model(KARAOKE_MODEL)
+            return separator
+
         progress(5, "Loading karaoke separation model...")
-        separator = Separator(
-            model_file_dir=models_dir,
-            output_dir=work_dir,
-        )
-        held.append(separator)
-        separator.load_model(KARAOKE_MODEL)
+        separator = load_separator()
 
         progress(15, "Preparing audio for stem separation...")
         load_path = _ensure_wav(audio_path, work_dir)
+        accelerate(separator, KARAOKE_MODEL, models_dir, load_path)
         progress(20, "Separating vocals from instrumentals...")
-        output_files = separator.separate(load_path)
+        try:
+            output_files = separator.separate(load_path)
+        except OpenVINOError as error:
+            print(f"[nightingale:LOG] OpenVINO failed, separating with PyTorch: {error}", flush=True)
+            output_files = None
+        if output_files is None:
+            # Free the failed run first; outside `except`, the traceback no longer holds it.
+            # A new separator, because `load_model` would hand back the same, patched instance.
+            held.clear()
+            del separator
+            gc.collect()
+            output_files = load_separator().separate(load_path)
 
     print(f"[nightingale:LOG] Separator outputs: {output_files}", flush=True)
 
