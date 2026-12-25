@@ -10,7 +10,7 @@
 use std::io::Read;
 use std::path::PathBuf;
 
-use crate::cache::CacheDir;
+use crate::cache::{CacheDir, is_plain_name};
 use crate::config::{AppConfig, LibrarySource, LibrarySourceEntry};
 use crate::error::NightingaleError;
 use crate::library_db;
@@ -269,6 +269,11 @@ pub(crate) fn remote_media_path(
         .map(str::trim)
         .filter(|value| !value.is_empty() && value.chars().all(|ch| ch.is_ascii_alphanumeric()))
         .unwrap_or("bin");
+    let source_id = if is_plain_name(source_id) {
+        source_id
+    } else {
+        "invalid"
+    };
     let directory = cache.path.join("sources").join(source_id);
     let _ = std::fs::create_dir_all(&directory);
     directory.join(format!("{file_hash}.{extension}"))
@@ -303,4 +308,28 @@ pub(crate) fn existing_remote_media_path(
     }
     let legacy = legacy_remote_media_path(cache, file_hash, container);
     legacy.is_file().then_some(legacy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_source_id_cannot_leave_the_sources_folder() {
+        let root = std::env::temp_dir().join(format!("nightingale-ids-{}", std::process::id()));
+        let cache = CacheDir {
+            path: root.join("cache"),
+        };
+        let outside = root.join("outside");
+
+        for id in [outside.to_string_lossy().as_ref(), "..", "...", "a/b", ""] {
+            assert_eq!(
+                remote_media_path(&cache, id, "hash", Some("mp3")),
+                cache.path.join("sources").join("invalid").join("hash.mp3"),
+                "{id}"
+            );
+        }
+        assert!(!outside.exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
 }

@@ -14,7 +14,7 @@ use app_core::{
     save_lyrics_and_realign, search_lrclib_for_hash, shift_key_done_payload,
     shift_tempo_done_payload,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::{Value, json};
 
 pub trait CommandRuntime: Send + Sync + 'static {
@@ -999,7 +999,18 @@ struct NameArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct FileHashArgs {
+    #[serde(deserialize_with = "plain_name")]
     file_hash: String,
+}
+
+/// For request values that name a file or folder, such as a song hash.
+fn plain_name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let name = String::deserialize(deserializer)?;
+    if app_core::is_plain_name(&name) {
+        Ok(name)
+    } else {
+        Err(D::Error::custom(format!("invalid name {name:?}")))
+    }
 }
 
 #[derive(Deserialize)]
@@ -1023,6 +1034,13 @@ fn save_config_cmd(events: EventEmitter, payload: Value) -> CmdResult {
     let SaveConfigArgs { mut config } = deserialize(payload)?;
     let current = AppConfig::load();
     let was_auto_analyze = current.auto_analyze();
+    // Folders and library sources change only through their own commands.
+    // `last_folder` is here because saving turns it into a library source.
+    config.data_path = current.data_path;
+    config.cache_paths = current.cache_paths;
+    config.last_folder = current.last_folder;
+    config.library_source = current.library_source;
+    config.library_sources = current.library_sources;
     config.desktop_window = current.desktop_window;
     config.playback_window = current.playback_window;
     config.save();
@@ -1119,6 +1137,7 @@ fn ensure_mp3_stems_cmd(events: EventEmitter, payload: Value) -> CmdResult {
 fn fetch_pixabay_videos_cmd(events: EventEmitter, payload: Value) -> CmdResult {
     #[derive(Deserialize)]
     struct Args {
+        #[serde(deserialize_with = "plain_name")]
         flavor: String,
     }
     let args: Args = deserialize(payload)?;

@@ -203,6 +203,14 @@ fn is_variant_transcript_file(name: &str, hash: &str) -> bool {
     name.starts_with(&format!("{hash}_transcript_")) && name.ends_with(".json")
 }
 
+/// Whether `name`, joined to a folder, stays directly inside it. Check a value
+/// from a request or from `config.json` with this before it names a file or folder.
+pub fn is_plain_name(name: &str) -> bool {
+    // Windows drops trailing dots and spaces from a name.
+    !name.ends_with(['.', ' '])
+        && Path::new(name).file_name().and_then(|file| file.to_str()) == Some(name)
+}
+
 pub(crate) fn sanitize_key(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     for ch in key.trim().chars() {

@@ -1,12 +1,12 @@
 use std::fs::File;
 use std::io::Read;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use url::Url;
 
-use crate::{AppConfig, nightingale_dir};
+use crate::{AppConfig, is_plain_name, nightingale_dir};
 
 pub const MAX_BACKGROUND_UPLOAD_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 25 * 1024 * 1024;
@@ -186,16 +186,10 @@ fn validate_remote_url(value: &str) -> Result<Url, String> {
 }
 
 fn managed_path(file_name: &str) -> Result<PathBuf, String> {
-    let path = Path::new(file_name);
-    let mut components = path.components();
-    let single_normal_component =
-        matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none();
-    if !single_normal_component
-        || path.file_name().and_then(|name| name.to_str()) != Some(file_name)
-    {
+    if !is_plain_name(file_name) {
         return Err("invalid managed background file name".into());
     }
-    Ok(backgrounds_dir().join(path))
+    Ok(backgrounds_dir().join(file_name))
 }
 
 pub fn import_custom_background_file(

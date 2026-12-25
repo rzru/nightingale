@@ -37,8 +37,8 @@ pub use backgrounds::{
 };
 pub use cache::{
     CacheDir, CachePaths, CacheStats, cache_roots, change_app_data_path, clear_models,
-    clear_videos, default_nightingale_dir, nightingale_dir, normalized_target_path, same_path,
-    set_default_data_path,
+    clear_videos, default_nightingale_dir, is_plain_name, nightingale_dir, normalized_target_path,
+    same_path, set_default_data_path,
 };
 pub use config::{AppConfig, LibrarySource, LibrarySourceEntry, WindowState};
 pub use library_db::{init_library, library_db_path};
