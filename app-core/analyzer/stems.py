@@ -118,13 +118,18 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
     from audio_separator.separator import Separator
 
     with gpu_model("uvr-karaoke") as held:
+
+        def load_separator():
+            separator = Separator(
+                model_file_dir=models_dir,
+                output_dir=work_dir,
+            )
+            held.append(separator)
+            separator.load_model(KARAOKE_MODEL)
+            return separator
+
         progress(5, "Loading karaoke separation model...")
-        separator = Separator(
-            model_file_dir=models_dir,
-            output_dir=work_dir,
-        )
-        held.append(separator)
-        separator.load_model(KARAOKE_MODEL)
+        separator = load_separator()
 
         progress(15, "Preparing audio for stem separation...")
         load_path = _ensure_wav(audio_path, work_dir)
@@ -134,8 +139,8 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
             output_files = separator.separate(load_path)
         except OpenVINOError as error:
             print(f"[nightingale:LOG] OpenVINO failed, separating with PyTorch: {error}", flush=True)
-            separator.load_model(KARAOKE_MODEL)
-            output_files = separator.separate(load_path)
+            # A new separator: `load_model` would hand back the same, patched instance.
+            output_files = load_separator().separate(load_path)
 
     print(f"[nightingale:LOG] Separator outputs: {output_files}", flush=True)
 

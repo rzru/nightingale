@@ -4,6 +4,7 @@ import hashlib
 import os
 import shutil
 import tempfile
+import time
 from importlib.metadata import version
 from pathlib import Path
 
@@ -98,11 +99,13 @@ def _build(model, samples: int, cache: str) -> None:
     parent = os.path.dirname(cache)
     os.makedirs(parent, exist_ok=True)
 
-    # A crash (out of memory, say) cannot be caught, so count attempts on disk.
+    # A crash (out of memory, say) cannot be caught, so count attempts on disk. They expire,
+    # because cancelling an analysis kills the process too.
     attempts = Path(f"{cache}.attempts")
-    tries = int(attempts.read_text() or 0) if attempts.exists() else 0
+    recent = attempts.exists() and time.time() - attempts.stat().st_mtime < 7 * 24 * 3600
+    tries = int(attempts.read_text() or 0) if recent else 0
     if tries >= 2:
-        raise RuntimeError(f"the conversion failed twice; delete {attempts} to try again")
+        raise RuntimeError(f"the conversion failed twice; retrying in a week, or delete {attempts} now")
     attempts.write_text(str(tries + 1))
 
     for entry in os.scandir(parent):  # graphs from older versions
@@ -114,7 +117,6 @@ def _build(model, samples: int, cache: str) -> None:
     with tempfile.TemporaryDirectory(dir=parent) as tmp:
         _convert(model, samples, os.path.join(tmp, "model.xml"))
         os.replace(tmp, cache)
-    attempts.unlink()
 
 
 def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> None:
@@ -158,6 +160,7 @@ def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> 
         except Exception:
             shutil.rmtree(cache, ignore_errors=True)  # rebuild a damaged model next time
             raise
+        Path(f"{cache}.attempts").unlink(missing_ok=True)
     except Exception as e:
         _failed = True
         print(f"[nightingale:LOG] OpenVINO setup failed, using PyTorch: {e}", flush=True)
