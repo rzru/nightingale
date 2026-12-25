@@ -18,6 +18,7 @@ fn a_request_cannot_reach_outside_the_app_folders() {
     let data = root.join("data");
     let outside = root.join("outside");
     let keep = outside.join("keep.mp4");
+    let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&outside).expect("folder");
     std::fs::write(&keep, "x").expect("file");
     app_core::set_default_data_path(data.clone()).expect("data path");
@@ -53,6 +54,7 @@ fn a_request_cannot_reach_outside_the_app_folders() {
     assert!(run("save_lyrics", lyrics).is_err());
     assert!(!outside.join("keep_lyrics.json").exists());
     assert!(run("load_lyrics", json!({ "fileHash": hash })).is_err());
+    run("load_lyrics", json!({ "fileHash": "0".repeat(32) })).expect("load_lyrics");
 
     let flavor = json!({ "flavor": outside });
     assert!(run("fetch_pixabay_videos", flavor).is_err());

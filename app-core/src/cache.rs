@@ -292,6 +292,11 @@ pub fn set_default_data_path(path: PathBuf) -> Result<(), String> {
         .map_err(|_| "default data path already configured".into())
 }
 
+/// Whether the operator fixed the data folder, which only the web server does.
+pub fn data_path_pinned() -> bool {
+    DEFAULT_DATA_PATH_OVERRIDE.get().is_some()
+}
+
 pub fn nightingale_dir() -> PathBuf {
     configured_data_path().unwrap_or_else(default_nightingale_dir)
 }

@@ -321,6 +321,7 @@ mod tests {
             path: root.join("cache"),
         };
         let outside = root.join("outside");
+        let _ = std::fs::remove_dir_all(&root);
 
         for id in [outside.to_string_lossy().as_ref(), "..", "...", "a/b", ""] {
             assert_eq!(
