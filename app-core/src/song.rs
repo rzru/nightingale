@@ -617,6 +617,8 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
         if (!found_duration || reading_audio_stream)
             && title.is_empty()
             && let Some(val) = strip_meta_tag(trimmed, "title")
+            // Not UTF-8 (old AVI files): the file name reads better than the mojibake.
+            && !val.contains(char::REPLACEMENT_CHARACTER)
         {
             title = val;
         }
