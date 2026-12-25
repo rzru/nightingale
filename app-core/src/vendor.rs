@@ -668,6 +668,8 @@ pub fn step_install_packages() -> Result<(), String> {
     let py = python_path();
     let py_str = py.to_string_lossy().to_string();
     let index = gpu.torch_index;
+    let excludes = vendor_dir().join("excludes.txt");
+    let excludes_str = excludes.to_string_lossy().to_string();
 
     let (audio_sep_pkg, whisperx_pkg) = if gpu.legacy_torch {
         ("audio-separator>=0.24,<0.25", "whisperx>=3.3.0,<3.3.4")
@@ -712,6 +714,14 @@ pub fn step_install_packages() -> Result<(), String> {
     if gpu.legacy_torch {
         pkg_args.push("torch<2.3");
         pkg_args.push("torchaudio<2.3");
+    }
+
+    // PyPI's Linux wheels of PyTorch are the CUDA build, with gigabytes of NVIDIA libraries.
+    // WhisperX also asks for triton, a CUDA kernel compiler that ships some of its own.
+    if gpu.device == "cpu" && cfg!(target_os = "linux") {
+        std::fs::write(&excludes, "triton\n")
+            .map_err(|e| format!("Failed to write package excludes: {e}"))?;
+        pkg_args.extend(["--torch-backend=cpu", "--excludes", &excludes_str]);
     }
 
     pkg_args.push("--python");
