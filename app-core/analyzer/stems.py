@@ -1,5 +1,6 @@
 """Stem separation: lead vocals + instrumental."""
 
+import gc
 import os
 
 import numpy as np
@@ -139,7 +140,13 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
             output_files = separator.separate(load_path)
         except OpenVINOError as error:
             print(f"[nightingale:LOG] OpenVINO failed, separating with PyTorch: {error}", flush=True)
-            # A new separator: `load_model` would hand back the same, patched instance.
+            output_files = None
+        if output_files is None:
+            # Free the failed run first; outside `except`, the traceback no longer holds it.
+            # A new separator, because `load_model` would hand back the same, patched instance.
+            held.clear()
+            del separator
+            gc.collect()
             output_files = load_separator().separate(load_path)
 
     print(f"[nightingale:LOG] Separator outputs: {output_files}", flush=True)

@@ -49,19 +49,22 @@ class _Core(torch.nn.Module):
 class _Compiled(torch.nn.Module):
     """Stands in for `band_split` and returns the mask the whole core produces."""
 
-    def __init__(self, compiled):
+    def __init__(self, compiled, attempts: Path):
         super().__init__()
         self.compiled = compiled
+        self.attempts = attempts
         # The model and the separator read their dtype and device off a parameter.
         self.probe = torch.nn.Parameter(torch.empty(0), requires_grad=False)
 
     def forward(self, x):
         global _failed
         try:
-            return torch.from_numpy(self.compiled(x.contiguous().numpy())[0])
+            mask = self.compiled(x.contiguous().numpy())[0]
+            self.attempts.unlink(missing_ok=True)  # a chunk went through, so it works here
         except Exception as e:
             _failed = True
             raise OpenVINOError(str(e)) from e
+        return torch.from_numpy(mask)
 
 
 def _convert(model, samples: int, path: str) -> None:
@@ -95,19 +98,24 @@ def _convert(model, samples: int, path: str) -> None:
     ov.save_model(graph, path, compress_to_fp16=False)
 
 
-def _build(model, samples: int, cache: str) -> None:
-    parent = os.path.dirname(cache)
-    os.makedirs(parent, exist_ok=True)
+def _count_attempt(cache: str) -> Path:
+    """Record an attempt on disk, and give up after two that never separated a chunk.
 
-    # A crash (out of memory, say) cannot be caught, so count attempts on disk. They expire,
-    # because cancelling an analysis kills the process too.
+    A crash (out of memory, say) cannot be caught, so it would otherwise repeat on every song.
+    Records expire, because cancelling an analysis kills the process too.
+    """
     attempts = Path(f"{cache}.attempts")
     recent = attempts.exists() and time.time() - attempts.stat().st_mtime < 7 * 24 * 3600
     tries = int(attempts.read_text() or 0) if recent else 0
     if tries >= 2:
-        raise RuntimeError(f"the conversion failed twice; retrying in a week, or delete {attempts} now")
+        raise RuntimeError(f"it failed twice; retrying in a week, or delete {attempts} now")
+    attempts.parent.mkdir(parents=True, exist_ok=True)
     attempts.write_text(str(tries + 1))
+    return attempts
 
+
+def _build(model, samples: int, cache: str) -> None:
+    parent = os.path.dirname(cache)
     for entry in os.scandir(parent):  # graphs from older versions
         if entry.is_dir():
             shutil.rmtree(entry.path, ignore_errors=True)
@@ -152,6 +160,7 @@ def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> 
         key = f"{model_name} {samples} " + " ".join(map(version, ("openvino", "nncf", "audio-separator")))
         digest = hashlib.blake2b(key.encode() + Path(__file__).read_bytes(), digest_size=8).hexdigest()
         cache = os.path.join(models_dir, "openvino", digest)
+        attempts = _count_attempt(cache)
         if not os.path.isdir(cache):
             _build(model, samples, cache)
 
@@ -160,13 +169,12 @@ def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> 
         except Exception:
             shutil.rmtree(cache, ignore_errors=True)  # rebuild a damaged model next time
             raise
-        Path(f"{cache}.attempts").unlink(missing_ok=True)
     except Exception as e:
         _failed = True
         print(f"[nightingale:LOG] OpenVINO setup failed, using PyTorch: {e}", flush=True)
         return
 
-    model.band_split = _Compiled(compiled)
+    model.band_split = _Compiled(compiled, attempts)
     model.layers = torch.nn.ModuleList()
     model.mask_estimators = torch.nn.ModuleList([torch.nn.Identity()])
     print("[nightingale:LOG] Separating with OpenVINO (int8, CPU)", flush=True)
