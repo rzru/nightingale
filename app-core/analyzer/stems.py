@@ -1,6 +1,7 @@
 """Stem separation: lead vocals + instrumental."""
 
 import os
+from contextlib import contextmanager
 
 import numpy as np
 import soundfile as sf
@@ -106,6 +107,32 @@ def _resolve_separator_output(output_files: list[str], work_dir: str, stem_tag: 
     return None
 
 
+@contextmanager
+def _chunk_progress(first_pct: int, last_pct: int):
+    """Send a progress event for each chunk audio-separator separates.
+
+    It only reports its chunk loop through tqdm on stderr. On a slow CPU that
+    loop runs for over an hour, and the app treats the silent analyzer as hung.
+    """
+    # TODO: drop this once audio-separator offers a progress callback:
+    # https://github.com/nomadkaraoke/python-audio-separator/issues/354
+    from audio_separator.separator.architectures import mdxc_separator
+
+    tqdm = mdxc_separator.tqdm
+
+    def reporting_tqdm(chunks, **kwargs):
+        for done, chunk in enumerate(tqdm(chunks, **kwargs), 1):
+            yield chunk
+            progress(first_pct + (last_pct - first_pct) * done // len(chunks), "")
+
+    mdxc_separator.tqdm = reporting_tqdm
+    try:
+        yield
+    finally:
+        mdxc_separator.tqdm = tqdm
+
+
+@_chunk_progress(20, 49)
 def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple[str, str]:
     """Separate lead vocals from everything else using the UVR karaoke model.
 
