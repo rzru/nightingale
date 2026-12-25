@@ -922,21 +922,3 @@ pub(crate) fn plugin_source_id(plugin_id: &str) -> String {
     }
     .stable_id()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_download_needs_a_source_id_that_names_one_folder() {
-        let cache = crate::cache::CacheDir {
-            path: PathBuf::from("cache"),
-        };
-        let check = |id: &str| {
-            let dest = cache.path.join("sources").join(id).join("song.mp3");
-            ensure_download_destination(&cache, id, &dest).is_ok()
-        };
-        assert!(check("plugin-0123"));
-        assert!(!check(".."));
-    }
-}

@@ -203,8 +203,7 @@ fn is_variant_transcript_file(name: &str, hash: &str) -> bool {
     name.starts_with(&format!("{hash}_transcript_")) && name.ends_with(".json")
 }
 
-/// Whether `name`, joined to a folder, stays directly inside it. Check a value
-/// from a request or from `config.json` with this before it names a file or folder.
+/// Whether `name`, joined to a folder, stays directly inside it.
 pub fn is_plain_name(name: &str) -> bool {
     // Windows drops trailing dots and spaces from a name.
     !name.ends_with(['.', ' '])

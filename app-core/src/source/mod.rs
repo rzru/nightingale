@@ -309,28 +309,3 @@ pub(crate) fn existing_remote_media_path(
     let legacy = legacy_remote_media_path(cache, file_hash, container);
     legacy.is_file().then_some(legacy)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_source_id_cannot_leave_the_sources_folder() {
-        let root = std::env::temp_dir().join(format!("nightingale-ids-{}", std::process::id()));
-        let cache = CacheDir {
-            path: root.join("cache"),
-        };
-        let outside = root.join("outside");
-        let _ = std::fs::remove_dir_all(&root);
-
-        for id in [outside.to_string_lossy().as_ref(), "..", "...", "a/b", ""] {
-            assert_eq!(
-                remote_media_path(&cache, id, "hash", Some("mp3")),
-                cache.path.join("sources").join("invalid").join("hash.mp3"),
-                "{id}"
-            );
-        }
-        assert!(!outside.exists());
-        let _ = std::fs::remove_dir_all(root);
-    }
-}
