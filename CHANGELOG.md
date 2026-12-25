@@ -15,6 +15,8 @@ below.
 
 ### Fixes
 
+- MP4 and other video files now take their title from the file's tags instead of the file name, so the lyrics search looks for the right song. For songs already in your library, use Refresh metadata, then Refetch lyrics & align on the analyzed ones.
+- Analyzing a long song with the Karaoke separator on a slow CPU no longer fails after an hour with “Server crashed” while the vocals are still being separated, and the progress bar now moves during separation.
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
 - The phone link QR code now shows in installed desktop builds instead of an empty white frame.
 - The phone queue page now reconnects after the phone locks or loses network and refreshes the queue and playback controls, so it no longer stays out of sync with the host.
