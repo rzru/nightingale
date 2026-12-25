@@ -114,12 +114,13 @@ def _chunk_progress(first_pct: int, last_pct: int):
     It only reports its chunk loop through tqdm on stderr. On a slow CPU that
     loop runs for over an hour, and the app treats the silent analyzer as hung.
     """
+    # TODO: drop this once audio-separator offers a progress callback.
     from audio_separator.separator.architectures import mdxc_separator
 
     tqdm = mdxc_separator.tqdm
 
-    def reporting_tqdm(chunks):
-        for done, chunk in enumerate(tqdm(chunks), 1):
+    def reporting_tqdm(chunks, **kwargs):
+        for done, chunk in enumerate(tqdm(chunks, **kwargs), 1):
             yield chunk
             progress(first_pct + (last_pct - first_pct) * done // len(chunks), "")
 
