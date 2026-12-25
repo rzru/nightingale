@@ -15,7 +15,7 @@ below.
 
 ### Fixes
 
-- MP4 and other video files now take their title from the file's tags instead of the file name, so the lyrics search looks for the right song. Use Refresh metadata on songs already in your library.
+- MP4 and other video files now take their title from the file's tags instead of the file name, so the lyrics search looks for the right song. For songs already in your library, use Refresh metadata, then Refetch lyrics & align on the analyzed ones.
 - Analyzing a long song with the Karaoke separator on a slow CPU no longer fails after an hour with “Server crashed” while the vocals are still being separated, and the progress bar now moves during separation.
 - On NVIDIA GPUs under Linux, running out of GPU memory no longer makes the following songs fail with “CUDACachingAllocator”. PyTorch may now reserve more GPU memory.
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
