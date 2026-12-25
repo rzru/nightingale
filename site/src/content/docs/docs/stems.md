@@ -8,7 +8,7 @@ Nightingale separates lead vocals from instrumentals so you can sing along to th
 
 ### UVR Karaoke (Default)
 
-The UVR (Ultimate Vocal Remover) Karaoke model is optimized specifically for karaoke use. It preserves backing vocals in the instrumental track, giving a more natural karaoke experience. Runs on PyTorch, with automatic CUDA (NVIDIA) or MPS (Apple Silicon) acceleration, and through OpenVINO on Intel processors on Linux and Windows.
+The UVR (Ultimate Vocal Remover) Karaoke model is optimized specifically for karaoke use. It preserves backing vocals in the instrumental track, giving a more natural karaoke experience. Runs on PyTorch, with automatic CUDA (NVIDIA) or MPS (Apple Silicon) acceleration, and through OpenVINO on Linux and Windows with an Intel processor and no NVIDIA GPU.
 
 ### Demucs
 
