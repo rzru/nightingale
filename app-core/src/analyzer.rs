@@ -242,8 +242,8 @@ fn spawn_server() -> Result<ServerProcess, NightingaleError> {
         .env("PYTHONWARNINGS", "ignore")
         .env("PYTORCH_ENABLE_MPS_FALLBACK", "1")
         // TODO: set PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True again once a torch with
-        // https://github.com/pytorch/pytorch/issues/166234 fixed is installed. With it, one CUDA
-        // OOM breaks the allocator and every later song fails until this process restarts.
+        // https://github.com/pytorch/pytorch/issues/188008 fixed is installed. With it, a CUDA OOM
+        // while mapping memory breaks the allocator and every later song fails until a restart.
         .env("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
         .env("NLTK_DATA", models.join("nltk_data"))
         .env("NEMO_CACHE_DIR", models.join("nemo"))
