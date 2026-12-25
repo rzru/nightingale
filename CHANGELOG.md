@@ -15,6 +15,7 @@ below.
 
 ### Fixes
 
+- Saving settings no longer changes the data folder, cache folders or library sources, and names sent by a client can no longer point outside Nightingale's folders. A web server with a fixed data folder (`NIGHTINGALE_DATA_PATH`, which the Docker image and the Linux installer set) also ignores folders sent to setup.
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
 - The phone link QR code now shows in installed desktop builds instead of an empty white frame.
 - The phone queue page now reconnects after the phone locks or loses network and refreshes the queue and playback controls, so it no longer stays out of sync with the host.

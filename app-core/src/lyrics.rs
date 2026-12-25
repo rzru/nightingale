@@ -347,18 +347,18 @@ pub fn align_lrc_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String> {
 }
 
 fn store_lyrics_and_realign(file_hash: &str, lyrics: &LyricsFile) -> Result<(), String> {
+    let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
+        return Err("Song not found".to_string());
+    };
+
     let cache = CacheDir::new();
-    let previous_language = library_db::load_song_by_hash(file_hash)
-        .ok()
-        .flatten()
-        .and_then(|song| song.language);
     write_lyrics_json(&cache, file_hash, lyrics)
         .map_err(|e| format!("Failed to write lyrics file: {e}"))?;
 
     let _ = std::fs::remove_file(cache.transcript_path(file_hash));
     cache.delete_transcript_variants(file_hash);
 
-    update_song_analyzed(file_hash, false, previous_language, None, None, None);
+    update_song_analyzed(file_hash, false, song.language, None, None, None);
     enqueue_one(file_hash);
     Ok(())
 }

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 use ts_rs::TS;
 
-use crate::cache::{CacheDir, models_dir};
+use crate::cache::{CacheDir, is_plain_name, models_dir};
 use crate::config::AppConfig;
 use crate::error::NightingaleError;
 use crate::library_db;
@@ -495,7 +495,8 @@ where
         SongTarget::Filter { filters } => filtered(&filters).map_err(|e| e.to_string())?,
     };
     let mut seen = HashSet::new();
-    hashes.retain(|hash| seen.insert(hash.clone()));
+    // Each hash names cache files, some of which get deleted.
+    hashes.retain(|hash| is_plain_name(hash) && seen.insert(hash.clone()));
     Ok(hashes)
 }
 

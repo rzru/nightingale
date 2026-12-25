@@ -63,7 +63,7 @@ include an `"error"` string. Asynchronous events are separate messages without
 }
 ```
 
-- `id`: stable unique lowercase identifier matching `[a-z0-9._-]+`.
+- `id`: stable unique lowercase identifier matching `[a-z0-9._-]+`, not ending in a dot.
 - `name`, `version`: displayed in Settings.
 - `executable`: relative to the plugin folder (no `..`, must stay inside) or an
   absolute path.

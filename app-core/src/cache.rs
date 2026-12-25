@@ -203,6 +203,13 @@ fn is_variant_transcript_file(name: &str, hash: &str) -> bool {
     name.starts_with(&format!("{hash}_transcript_")) && name.ends_with(".json")
 }
 
+/// Whether `name`, joined to a folder, stays directly inside it.
+pub fn is_plain_name(name: &str) -> bool {
+    // Windows drops trailing dots and spaces from a name.
+    !name.ends_with(['.', ' '])
+        && Path::new(name).file_name().and_then(|file| file.to_str()) == Some(name)
+}
+
 pub(crate) fn sanitize_key(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     for ch in key.trim().chars() {
@@ -282,6 +289,11 @@ pub fn set_default_data_path(path: PathBuf) -> Result<(), String> {
     DEFAULT_DATA_PATH_OVERRIDE
         .set(path)
         .map_err(|_| "default data path already configured".into())
+}
+
+/// Whether the operator fixed the data folder, which only the web server does.
+pub fn data_path_pinned() -> bool {
+    DEFAULT_DATA_PATH_OVERRIDE.get().is_some()
 }
 
 pub fn nightingale_dir() -> PathBuf {

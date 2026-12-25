@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use tracing::warn;
 use ts_rs::TS;
 
+use crate::cache::is_plain_name;
 use crate::config::{AppConfig, LibrarySource, LibrarySourceEntry};
 use crate::error::NightingaleError;
 use crate::library_db;
@@ -109,7 +110,7 @@ pub fn plugins_dir() -> PathBuf {
 }
 
 fn valid_id(id: &str) -> bool {
-    !id.is_empty()
+    is_plain_name(id)
         && id.len() <= MAX_ID_CHARS
         && id.chars().all(|ch| {
             ch.is_ascii_lowercase() || ch.is_ascii_digit() || matches!(ch, '.' | '_' | '-')
@@ -170,7 +171,7 @@ fn resolve_executable(manifest: &PluginManifest, dir: &Path) -> Result<PathBuf, 
 fn validate_manifest(manifest: &PluginManifest, dir: &Path) -> Result<(), NightingaleError> {
     if !valid_id(&manifest.id) {
         return Err(NightingaleError::Other(
-            "plugin id must match [a-z0-9._-]+".into(),
+            "plugin id must match [a-z0-9._-]+ and not end with a dot".into(),
         ));
     }
     if manifest.name.trim().is_empty() || manifest.name.chars().count() > MAX_NAME_CHARS {
@@ -857,7 +858,7 @@ pub(crate) fn ensure_download_destination(
     dest: &Path,
 ) -> Result<(), NightingaleError> {
     let root = cache.path.join("sources").join(source_id);
-    if !dest.starts_with(&root) {
+    if !is_plain_name(source_id) || !dest.starts_with(&root) {
         return Err(NightingaleError::Other(
             "plugin download destination is outside the source cache".into(),
         ));

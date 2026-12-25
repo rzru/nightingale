@@ -14,7 +14,8 @@ struct TriggerSetupArgs {
 }
 
 pub(crate) fn trigger_setup(events: EventEmitter, payload: Value) -> CmdResult {
-    let args: TriggerSetupArgs = if payload.is_null() {
+    // A server with a fixed data folder keeps every folder fixed, so it takes none.
+    let args: TriggerSetupArgs = if payload.is_null() || app_core::data_path_pinned() {
         TriggerSetupArgs {
             data_path: None,
             cache_paths: None,
