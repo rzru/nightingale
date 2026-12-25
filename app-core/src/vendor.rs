@@ -714,6 +714,11 @@ pub fn step_install_packages() -> Result<(), String> {
         pkg_args.push("torchaudio<2.3");
     }
 
+    // PyPI's Linux wheels of PyTorch are the CUDA build, with gigabytes of NVIDIA libraries.
+    if gpu.device == "cpu" && cfg!(target_os = "linux") {
+        pkg_args.push("--torch-backend=cpu");
+    }
+
     pkg_args.push("--python");
     pkg_args.push(&py_str);
 
