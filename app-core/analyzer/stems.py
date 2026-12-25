@@ -8,7 +8,7 @@ import torch
 
 from audio import run_ffmpeg
 from gpu import gpu_model
-from openvino_roformer import accelerate
+from openvino_roformer import OpenVINOError, accelerate
 from whisper_compat import progress
 
 KARAOKE_MODEL = "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"
@@ -130,7 +130,12 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
         load_path = _ensure_wav(audio_path, work_dir)
         accelerate(separator, KARAOKE_MODEL, models_dir, load_path)
         progress(20, "Separating vocals from instrumentals...")
-        output_files = separator.separate(load_path)
+        try:
+            output_files = separator.separate(load_path)
+        except OpenVINOError as error:
+            print(f"[nightingale:LOG] OpenVINO failed, separating with PyTorch: {error}", flush=True)
+            separator.load_model(KARAOKE_MODEL)
+            output_files = separator.separate(load_path)
 
     print(f"[nightingale:LOG] Separator outputs: {output_files}", flush=True)
 

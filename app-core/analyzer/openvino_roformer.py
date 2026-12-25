@@ -1,8 +1,11 @@
 """Run the karaoke separator's transformer through OpenVINO on Intel CPUs."""
 
+import hashlib
 import os
 import shutil
 import tempfile
+from importlib.metadata import version
+from pathlib import Path
 
 import soundfile as sf
 import torch
@@ -13,8 +16,12 @@ from whisper_compat import progress
 # convert_model and NNCF report usage statistics unless told not to.
 os.environ.setdefault("OPENVINO_TELEMETRY_OPTOUT", "1")
 
-# A conversion that failed once would cost minutes again on every queued song.
+# Set after a failure, so later songs in this process go straight to PyTorch.
 _failed = False
+
+
+class OpenVINOError(RuntimeError):
+    """Inference failed in the OpenVINO graph: reload the model and separate again."""
 
 
 class _Core(torch.nn.Module):
@@ -48,7 +55,12 @@ class _Compiled(torch.nn.Module):
         self.probe = torch.nn.Parameter(torch.empty(0), requires_grad=False)
 
     def forward(self, x):
-        return torch.from_numpy(self.compiled(x.contiguous().numpy())[0])
+        global _failed
+        try:
+            return torch.from_numpy(self.compiled(x.contiguous().numpy())[0])
+        except Exception as e:
+            _failed = True
+            raise OpenVINOError(str(e)) from e
 
 
 def _convert(model, samples: int, path: str) -> None:
@@ -72,13 +84,43 @@ def _convert(model, samples: int, path: str) -> None:
         graph = ov.convert_model(core, example_input=seen["x"], input=[list(seen["x"].shape)])
 
     graph = nncf.compress_weights(graph, mode=nncf.CompressWeightsMode.INT8_ASYM)
+
+    # A broken backend gives NaN or noise, which would otherwise be saved as stems.
+    output = torch.from_numpy(ov.Core().compile_model(graph, "CPU")(seen["x"].numpy())[0])
+    error = torch.linalg.vector_norm(output - seen["mask"]) / torch.linalg.vector_norm(seen["mask"])
+    if not error < 0.2:  # written this way so that NaN fails too
+        raise RuntimeError(f"the converted model's output is off by {float(error):.0%}")
+
     ov.save_model(graph, path, compress_to_fp16=False)
+
+
+def _build(model, samples: int, cache: str) -> None:
+    parent = os.path.dirname(cache)
+    os.makedirs(parent, exist_ok=True)
+
+    # A crash (out of memory, say) cannot be caught, so count attempts on disk.
+    attempts = Path(f"{cache}.attempts")
+    tries = int(attempts.read_text() or 0) if attempts.exists() else 0
+    if tries >= 2:
+        raise RuntimeError(f"the conversion failed twice; delete {attempts} to try again")
+    attempts.write_text(str(tries + 1))
+
+    for entry in os.scandir(parent):  # graphs from older versions
+        if entry.is_dir():
+            shutil.rmtree(entry.path, ignore_errors=True)
+
+    progress(16, "Optimizing the separation model for this CPU (first time only)...")
+    # Rename into place, so a cancelled analysis leaves no half-written model.
+    with tempfile.TemporaryDirectory(dir=parent) as tmp:
+        _convert(model, samples, os.path.join(tmp, "model.xml"))
+        os.replace(tmp, cache)
+    attempts.unlink()
 
 
 def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> None:
     """Swap the loaded karaoke model's layers for an int8 OpenVINO graph.
 
-    Does nothing off Intel CPUs or without OpenVINO, and keeps PyTorch on any failure.
+    Does nothing off Intel CPUs or without OpenVINO, and keeps PyTorch if setup fails.
     """
     global _failed
     try:
@@ -93,6 +135,7 @@ def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> 
             _failed
             or instance.torch_device.type != "cpu"
             or "Intel" not in core.get_property("CPU", "FULL_DEVICE_NAME")
+            or torch.backends.cpu.get_cpu_capability() not in ("AVX2", "AVX512")
             # The graph has a fixed chunk length; audio-separator shortens it under 10 s.
             or sf.info(audio_path).duration < 10
         ):
@@ -102,15 +145,13 @@ def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> 
         hop = getattr(config.model, "stft_hop_length", None) or config.audio.hop_length
         samples = hop * (config.inference.dim_t - 1)
         model = instance.model_run
-        parent = os.path.join(models_dir, "openvino")
-        cache = os.path.join(parent, f"{os.path.splitext(model_name)[0]}-{samples}-int8")
+
+        # Anything that changes the graph gets a new folder: libraries and this file.
+        key = f"{model_name} {samples} " + " ".join(map(version, ("openvino", "nncf", "audio-separator")))
+        digest = hashlib.blake2b(key.encode() + Path(__file__).read_bytes(), digest_size=8).hexdigest()
+        cache = os.path.join(models_dir, "openvino", digest)
         if not os.path.isdir(cache):
-            progress(16, "Optimizing the separation model for this CPU (first time only)...")
-            os.makedirs(parent, exist_ok=True)
-            # Rename into place, so a cancelled analysis leaves no half-written model.
-            with tempfile.TemporaryDirectory(dir=parent) as tmp:
-                _convert(model, samples, os.path.join(tmp, "model.xml"))
-                os.replace(tmp, cache)
+            _build(model, samples, cache)
 
         try:
             compiled = core.compile_model(os.path.join(cache, "model.xml"), "CPU")

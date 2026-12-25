@@ -5,7 +5,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 #[allow(unused_imports)]
-use tracing::info;
+use tracing::{info, warn};
 use ts_rs::TS;
 
 use crate::{
@@ -714,12 +714,6 @@ pub fn step_install_packages() -> Result<(), String> {
         pkg_args.push("torchaudio<2.3");
     }
 
-    // Speeds up stem separation on Intel CPUs; the analyzer falls back to PyTorch without it.
-    if gpu.device == "cpu" && !gpu.legacy_torch && cfg!(target_arch = "x86_64") {
-        pkg_args.push("openvino>=2026.4");
-        pkg_args.push("nncf>=3.4");
-    }
-
     pkg_args.push("--python");
     pkg_args.push(&py_str);
 
@@ -731,6 +725,29 @@ pub fn step_install_packages() -> Result<(), String> {
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!("Package install failed: {stderr}"));
+    }
+
+    // Speeds up stem separation on Intel CPUs. Optional: the analyzer uses PyTorch without it.
+    if gpu.device == "cpu" && !gpu.legacy_torch && cfg!(target_arch = "x86_64") {
+        let openvino = silent_command(&uv)
+            .args([
+                "pip",
+                "install",
+                "openvino>=2026.4",
+                "nncf>=3.4",
+                "--python",
+            ])
+            .arg(&py)
+            .output();
+
+        match openvino {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                warn!("[vendor] OpenVINO install failed, separation stays on PyTorch: {stderr}");
+            }
+            Err(e) => warn!("[vendor] Failed to run the OpenVINO install: {e}"),
+        }
     }
 
     if gpu.device == "cuda" {
