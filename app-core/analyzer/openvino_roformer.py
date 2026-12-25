@@ -93,16 +93,14 @@ def accelerate(separator, model_name: str, models_dir: str, audio_path: str) -> 
             _failed
             or instance.torch_device.type != "cpu"
             or "Intel" not in core.get_property("CPU", "FULL_DEVICE_NAME")
+            # The graph has a fixed chunk length; audio-separator shortens it under 10 s.
+            or sf.info(audio_path).duration < 10
         ):
             return
 
         config = instance.model_data_cfgdict
         hop = getattr(config.model, "stft_hop_length", None) or config.audio.hop_length
         samples = hop * (config.inference.dim_t - 1)
-        # The graph has a fixed length, and only shorter audio makes a shorter chunk.
-        if sf.info(audio_path).duration * config.audio.sample_rate < samples:
-            return
-
         model = instance.model_run
         parent = os.path.join(models_dir, "openvino")
         cache = os.path.join(parent, f"{os.path.splitext(model_name)[0]}-{samples}-int8")
