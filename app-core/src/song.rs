@@ -612,9 +612,13 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
                 duration_secs = parse_ffmpeg_duration(ts.trim());
             }
         }
-        if reading_audio_stream
+        // ffmpeg prints the container's tags before "Duration:" (all MP4 has).
+        // Later titles belong to chapters or streams; only an audio one can name the song.
+        if (!found_duration || reading_audio_stream)
             && title.is_empty()
             && let Some(val) = strip_meta_tag(trimmed, "title")
+            // Not UTF-8 (old AVI files): the file name reads better than the mojibake.
+            && !val.contains(char::REPLACEMENT_CHARACTER)
         {
             title = val;
         }
