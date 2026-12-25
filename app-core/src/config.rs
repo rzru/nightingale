@@ -254,7 +254,7 @@ impl LibrarySource {
     }
 }
 
-pub(crate) const ANALYZER_SETUP_REFRESH_VERSION: u32 = 1;
+pub(crate) const ANALYZER_SETUP_REFRESH_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
