@@ -714,6 +714,12 @@ pub fn step_install_packages() -> Result<(), String> {
         pkg_args.push("torchaudio<2.3");
     }
 
+    // Speeds up stem separation on Intel CPUs; the analyzer falls back to PyTorch without it.
+    if gpu.device == "cpu" && !gpu.legacy_torch && cfg!(target_arch = "x86_64") {
+        pkg_args.push("openvino>=2026.4");
+        pkg_args.push("nncf>=3.4");
+    }
+
     pkg_args.push("--python");
     pkg_args.push(&py_str);
 

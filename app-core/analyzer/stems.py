@@ -8,6 +8,7 @@ import torch
 
 from audio import run_ffmpeg
 from gpu import gpu_model
+from openvino_roformer import accelerate
 from whisper_compat import progress
 
 KARAOKE_MODEL = "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"
@@ -124,6 +125,7 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
         )
         held.append(separator)
         separator.load_model(KARAOKE_MODEL)
+        accelerate(separator, KARAOKE_MODEL, models_dir)
 
         progress(15, "Preparing audio for stem separation...")
         load_path = _ensure_wav(audio_path, work_dir)
