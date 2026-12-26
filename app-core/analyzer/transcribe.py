@@ -146,20 +146,12 @@ def _build_result_from_words(
     return {"language": language, "segments": segments, "source": "generated"}
 
 
-def _whisper_asr_options(beam_size: int) -> tuple[dict, dict]:
-    """Returns (asr_options, no_vad_asr) used by the WhisperX path."""
-    asr_options = {
+def _whisper_asr_options(beam_size: int) -> dict:
+    """Returns the asr_options used by the WhisperX path."""
+    # No initial_prompt: Whisper reads it as earlier transcript, not as an
+    # instruction, and WhisperX prepends it to every chunk, so it leaks into lyrics.
+    return {
         "beam_size": beam_size,
-        "initial_prompt": (
-            "Everything before and including GO is INSTRUCTIONS. DON'T INCLUDE IN TRANSCRIPT. "
-            "Song Lyrics transcript. Split lines with punctuation. "
-            "No annotations or descriptions. "
-            "GO"
-        ),
-    }
-    no_vad_asr = {
-        "beam_size": beam_size,
-        "initial_prompt": asr_options["initial_prompt"],
         "temperatures": [0],
         "condition_on_previous_text": False,
         "compression_ratio_threshold": 10,
@@ -169,7 +161,6 @@ def _whisper_asr_options(beam_size: int) -> tuple[dict, dict]:
         "no_repeat_ngram_size": 0,
         "suppress_blank": False,
     }
-    return asr_options, no_vad_asr
 
 
 def _transcribe_whisper(
@@ -179,7 +170,7 @@ def _transcribe_whisper(
 ) -> tuple[list[dict], str]:
     import whisperx
 
-    _, no_vad_asr = _whisper_asr_options(beam_size)
+    asr_options = _whisper_asr_options(beam_size)
 
     with gpu_model(f"whisper:{model_name}") as held:
         if language_override:
@@ -189,14 +180,14 @@ def _transcribe_whisper(
             model = load_whisper_model(
                 model_name, device, compute_type,
                 task="transcribe", language=language,
-                asr_options=no_vad_asr,
+                asr_options=asr_options,
             )
             held.append(model)
         else:
             progress(58, "Detecting language from vocals (multi-window)...")
             model = load_whisper_model(
                 model_name, device, compute_type,
-                task="transcribe", asr_options=no_vad_asr,
+                task="transcribe", asr_options=asr_options,
             )
             held.append(model)
             language = detect_language_multiwindow(model, full_audio)
@@ -292,6 +283,8 @@ def _filter_hallucinations(raw_segments: list[dict], duration_secs: float) -> li
     good_segments = []
     hallucinated = []
     for seg in raw_segments:
+        # Whisper writes "... ... ..." for audio without words.
+        seg["text"] = " ".join(w for w in seg.get("text", "").split() if w.strip(".…"))
         if is_hallucination(seg):
             hallucinated.append(seg)
         else:
