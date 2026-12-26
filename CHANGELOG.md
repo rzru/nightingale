@@ -21,6 +21,7 @@ below.
 
 ### Features
 
+- Demucs now runs on Intel Arc graphics cards on Linux, through OpenVINO. To use it in an existing install, choose Re-run Setup.
 - Library filters now live behind a filter button that opens a side panel, with a new Language filter so you can show only songs in a specific language, including USDX songs whose language is stored by name.
 - Fine-tune lyric timing on a new editor page: drag lines and words on a zoomable timeline, link or detach their boundaries, preview with the same lyrics view as playback, and save in place.
 - Playback settings now let you pick the lyrics backdrop, unsung, and sung colors with a live preview, opacity controls, and reset options for each color.

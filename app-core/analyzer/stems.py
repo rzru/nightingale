@@ -6,6 +6,7 @@ import numpy as np
 import soundfile as sf
 import torch
 
+import openvino_demucs
 from audio import run_ffmpeg
 from gpu import gpu_model
 from whisper_compat import progress
@@ -62,6 +63,8 @@ def separate_stems(audio_path: str, work_dir: str, device: str) -> tuple[str, st
         model = get_model("htdemucs")
         held.append(model)
         model.to(actual_device)
+        if actual_device.type == "cpu":
+            openvino_demucs.accelerate(model)
 
         progress(10, "Loading audio file...")
         load_path = _ensure_wav(audio_path, work_dir)

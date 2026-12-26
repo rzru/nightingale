@@ -33,6 +33,7 @@ The Python analyzer uses PyTorch and auto-detects the best backend:
 |---|---|---|
 | CUDA | NVIDIA GPU | Fastest |
 | MPS | Apple Silicon | macOS; WhisperX alignment falls back to CPU |
+| OpenVINO | Intel Arc | Linux; Demucs stem separation only |
 | CPU | Any | Slowest but always works |
 
 <br />
