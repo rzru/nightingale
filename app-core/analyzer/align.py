@@ -185,6 +185,8 @@ def align_lyrics(
     align_result = align_with_fallback(
         raw_segments, audio, cjk.align_lang_code(language), a_device, pre_align_cleanup,
         model_name=cjk.align_model_for(language),
+        # With windows the mappers below read the result as one segment per line.
+        split_sentences=line_windows is None,
     )
 
     if cjk.is_cjk(language):
