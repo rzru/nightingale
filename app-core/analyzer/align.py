@@ -269,16 +269,14 @@ def _chars_per_window_line(align_result: dict, counts: list[int]) -> list[list[d
     A segment the aligner could not place comes back with no words, so lines
     are matched to output segments one by one instead of slicing a flat char
     stream, which would shift every later line. ``counts`` is each line's
-    alignment-char count; a line whose segment failed gets no chars.
+    alignment-char count; a line whose segment failed gets no chars. Lines
+    with a count of 0 have no segment: :func:`_window_segments` leaves them out.
     """
-    segments = align_result.get("segments", [])
+    segments = iter(align_result.get("segments", []))
     lines: list[list[dict]] = []
-    for index, count in enumerate(counts):
-        chars = (
-            _collect_aligned({"segments": [segments[index]]})[:count]
-            if index < len(segments)
-            else []
-        )
+    for count in counts:
+        segment = next(segments, None) if count else None
+        chars = _collect_aligned({"segments": [segment]})[:count] if segment else []
         lines.append(chars)
     return lines
 
