@@ -642,10 +642,17 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
 }
 
 fn extract_video_thumbnail(ffmpeg: &Path, video_path: &Path) -> Option<Vec<u8>> {
+    // The first embedded cover art, if any: ffmpeg fails on a file without one,
+    // and the first frame is used instead.
+    video_frame(ffmpeg, video_path, &["-map", "0:disp:attached_pic:0"])
+        .or_else(|| video_frame(ffmpeg, video_path, &[]))
+}
+
+fn video_frame(ffmpeg: &Path, video_path: &Path, stream_args: &[&str]) -> Option<Vec<u8>> {
     let output = crate::vendor::silent_command(ffmpeg)
+        .args(["-i", &video_path.to_string_lossy()])
+        .args(stream_args)
         .args([
-            "-i",
-            &video_path.to_string_lossy(),
             "-vframes",
             "1",
             "-f",

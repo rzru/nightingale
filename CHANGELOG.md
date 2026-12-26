@@ -16,6 +16,7 @@ below.
 ### Fixes
 
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
+- Videos with embedded cover art, such as an MP4's cover tag, now show it in the library instead of their first frame, which is often black. For songs already in your library, use Refresh metadata.
 - The phone link QR code now shows in installed desktop builds instead of an empty white frame.
 - The phone queue page now reconnects after the phone locks or loses network and refreshes the queue and playback controls, so it no longer stays out of sync with the host.
 
