@@ -141,11 +141,7 @@ def _run_align(raw_segments, audio, language, device, model_name=None, split_sen
             # Both aligners return one segment per sentence, so align each input
             # on its own to know which words belong to it.
             return {"segments": [
-                {**seg, "words": [
-                    word
-                    for part in align([seg], align_model, metadata, audio, device)["segments"]
-                    for word in part["words"]
-                ]}
+                {"words": align([seg], align_model, metadata, audio, device)["word_segments"]}
                 for seg in raw_segments
             ]}
 
