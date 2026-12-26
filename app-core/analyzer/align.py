@@ -101,6 +101,8 @@ def align_lyrics(
         )
         if qwen_segments is not None:
             _trim_words_to_vocals(qwen_segments, audio)
+            if line_windows is not None:
+                _keep_words_in_order(qwen_segments)
             progress(90, f"Alignment complete: {len(qwen_segments)} segments, lang={language}")
             if qwen_segments:
                 print(f"[nightingale:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
@@ -197,6 +199,8 @@ def align_lyrics(
         )
 
     _trim_words_to_vocals(segments, audio)
+    if line_windows is not None:
+        _keep_words_in_order(segments)
 
     progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
     if segments:
@@ -321,6 +325,29 @@ def _trim_words_to_vocals(segments: list[dict], audio) -> None:
             seg["end"] = max(seg["start"], words[-1]["end"])
     if trimmed:
         print(f"[nightingale:LOG] Trimmed {trimmed} words stretched over vocal silences", flush=True)
+
+
+def _keep_words_in_order(segments: list[dict]) -> None:
+    """Move words that start before the word sung ahead of them up to its start.
+
+    Padded line windows overlap, so the first words of a line can be placed
+    before the last words of the line above it.
+    """
+    latest = 0.0
+    moved = 0
+    for seg in segments:
+        words = seg.get("words") or []
+        for w in words:
+            if w["start"] < latest:
+                w["start"] = latest
+                w["end"] = max(w["end"], latest)
+                moved += 1
+            latest = w["start"]
+        if words:
+            seg["start"] = max(seg["start"], words[0]["start"])
+            seg["end"] = max(seg["end"], seg["start"], words[-1]["end"])
+    if moved:
+        print(f"[nightingale:LOG] Moved {moved} words that started before the previous word", flush=True)
 
 
 def _normalize(word: str) -> str:
