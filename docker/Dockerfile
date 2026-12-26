@@ -13,6 +13,12 @@
 #       --build-arg RUNTIME_BASE=nvidia/cuda:12.6.2-runtime-ubuntu24.04 \
 #       -t nightingale:cuda .
 #
+#   Intel Arc (Demucs only; needs /dev/dri at run time):
+#     docker build -f docker/Dockerfile \
+#       --build-arg RUNTIME_BASE=ubuntu:24.04 \
+#       --build-arg RUNTIME_PACKAGES=intel-opencl-icd \
+#       -t nightingale:arc .
+#
 # The heavy ML stack (ffmpeg, uv, Python 3.10, PyTorch, WhisperX, Demucs, ...)
 # is NOT baked in: it is downloaded on first launch into the mounted /data
 # volume, exactly like the bare-metal install. Keep that volume around to avoid
@@ -67,10 +73,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # ── Stage 3: runtime ──────────────────────────────────────────────────────
 FROM ${RUNTIME_BASE} AS runtime
 
+# Extra system packages, such as a GPU driver.
+ARG RUNTIME_PACKAGES=""
+
 # ca-certificates: TLS for the bootstrap downloads (ureq).
 # tar + xz-utils: extract the ffmpeg .tar.xz and uv .tar.gz archives.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tar xz-utils \
+    && apt-get install -y --no-install-recommends ca-certificates tar xz-utils ${RUNTIME_PACKAGES} \
     && rm -rf /var/lib/apt/lists/*
 
 # Non-root service user. /data is both the app data dir and $HOME so that

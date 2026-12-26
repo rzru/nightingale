@@ -39,6 +39,7 @@ The analyzer auto-detects the best backend:
 
 - **NVIDIA GPU**: Requires CUDA-compatible drivers
 - **Apple Silicon**: Uses MPS backend (some operations fall back to CPU)
+- **Intel Arc**: Linux only, for Demucs. Requires `intel-opencl-icd`
 - **CPU**: Always works as a fallback
 
 Check the setup progress screen for which backend was detected.

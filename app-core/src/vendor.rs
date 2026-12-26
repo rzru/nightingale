@@ -5,7 +5,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 #[allow(unused_imports)]
-use tracing::info;
+use tracing::{info, warn};
 use ts_rs::TS;
 
 use crate::{
@@ -661,6 +661,28 @@ fn query_cuda_index(nvidia_smi: &str) -> &'static str {
     }
 }
 
+/// Whether a render node of an Intel graphics card is available. Integrated graphics always sit at
+/// PCI address 00:02.0 and are left out: they separate stems no faster than the CPU.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn has_discrete_intel_gpu() -> bool {
+    let Ok(nodes) = std::fs::read_dir("/dev/dri") else {
+        return false;
+    };
+    nodes.flatten().any(|node| {
+        let device = Path::new("/sys/class/drm")
+            .join(node.file_name())
+            .join("device");
+        node.file_name().to_string_lossy().starts_with("renderD")
+            && std::fs::read_to_string(device.join("vendor")).is_ok_and(|v| v.trim() == "0x8086")
+            && std::fs::canonicalize(&device).is_ok_and(|path| !path.ends_with("0000:00:02.0"))
+    })
+}
+
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+fn has_discrete_intel_gpu() -> bool {
+    false
+}
+
 pub fn step_install_packages() -> Result<(), String> {
     let gpu = detect_gpu();
 
@@ -725,6 +747,23 @@ pub fn step_install_packages() -> Result<(), String> {
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!("Package install failed: {stderr}"));
+    }
+
+    // Lets Demucs run on Intel Arc. Optional: without it, separation stays on the CPU.
+    if gpu.device == "cpu" && has_discrete_intel_gpu() {
+        info!("[vendor] Intel graphics card found, installing OpenVINO");
+        let openvino = silent_command(&uv)
+            .args(["pip", "install", "openvino>=2026.4", "--python"])
+            .arg(&py)
+            .output();
+        match openvino {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                warn!("[vendor] OpenVINO install failed, separation stays on the CPU: {stderr}");
+            }
+            Err(e) => warn!("[vendor] Failed to run the OpenVINO install: {e}"),
+        }
     }
 
     if gpu.device == "cuda" {

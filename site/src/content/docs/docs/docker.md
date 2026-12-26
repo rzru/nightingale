@@ -121,6 +121,28 @@ Nightingale detects the GPU by running `nvidia-smi` inside the container (inject
 
 If `nvidia-smi` isn't available in the container, Nightingale falls back to CPU-only PyTorch — analysis still works, just slower.
 
+### Intel Arc
+
+The [Demucs](/docs/stems/#demucs) separator can run on an Intel Arc graphics card. The other analysis steps stay on the CPU. Build the image with Intel's GPU driver, and pass the card through:
+
+```bash
+docker build -f docker/Dockerfile \
+  --build-arg RUNTIME_BASE=ubuntu:24.04 \
+  --build-arg RUNTIME_PACKAGES=intel-opencl-icd \
+  -t nightingale:arc .
+
+docker run -d \
+  --name nightingale \
+  --device /dev/dri \
+  --group-add "$(stat -c %g /dev/dri/renderD128)" \
+  -p 64448:8080 \
+  -v nightingale-data:/data \
+  -v /path/to/your/music:/songs:ro \
+  nightingale:arc
+```
+
+With an existing data volume, choose **Re-run Setup** once to install OpenVINO, then select Demucs in the settings.
+
 ## Persistence
 
 Everything lives under the single `/data` volume: `config.json`, `songs.db`, cache, videos, models, and the `vendor/` toolchain. `$HOME` is also set to `/data` so `uv` / `pip` / Hugging Face caches persist there too.
@@ -171,5 +193,6 @@ Build-time:
 
 | Build arg | Default | Use |
 | --- | --- | --- |
-| `RUNTIME_BASE` | `debian:bookworm-slim` | Set to an `nvidia/cuda:*-runtime-*` image for GPU support. |
+| `RUNTIME_BASE` | `debian:bookworm-slim` | Set to an `nvidia/cuda:*-runtime-*` image for NVIDIA GPU support, or `ubuntu:24.04` for Intel Arc. |
+| `RUNTIME_PACKAGES` | empty | Extra apt packages for the image, such as `intel-opencl-icd` for Intel Arc. |
 | `PIXABAY_API_KEY` | empty | Baked into the binary to enable Pixabay video backgrounds. |
