@@ -599,12 +599,14 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
     let mut duration_secs = 0.0;
     let mut found_duration = false;
     let mut reading_audio_stream = false;
+    let mut cover = None;
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     for line in stderr.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("Stream #") {
             reading_audio_stream = trimmed.contains(" Audio:");
+            cover = cover.or_else(|| cover_stream(trimmed));
         }
         if let Some(rest) = trimmed.strip_prefix("Duration:") {
             found_duration = true;
@@ -636,15 +638,33 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
         )));
     }
 
-    let album_art = extract_video_thumbnail(&ffmpeg, path);
+    let album_art = extract_video_thumbnail(&ffmpeg, path, cover.as_deref());
 
     Ok((title, artist, album, genre, duration_secs, album_art))
 }
 
-fn extract_video_thumbnail(ffmpeg: &Path, video_path: &Path) -> Option<Vec<u8>> {
-    // The first embedded cover art, if any: ffmpeg fails on a file without one,
-    // and the first frame is used instead.
-    video_frame(ffmpeg, video_path, &["-map", "0:disp:attached_pic:0"])
+/// The `-map` argument for an `ffmpeg -i` stream line that describes cover art.
+/// Chapter preview tracks are attached pictures too, marked as timed thumbnails.
+fn cover_stream(line: &str) -> Option<String> {
+    if !line.contains("(attached pic)") || line.contains("(timed thumbnails)") {
+        return None;
+    }
+
+    let index: String = line
+        .strip_prefix("Stream #0:")?
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    Some(format!("0:{index}"))
+}
+
+fn extract_video_thumbnail(
+    ffmpeg: &Path,
+    video_path: &Path,
+    cover: Option<&str>,
+) -> Option<Vec<u8>> {
+    cover
+        .and_then(|stream| video_frame(ffmpeg, video_path, &["-map", stream]))
         .or_else(|| video_frame(ffmpeg, video_path, &[]))
 }
 
