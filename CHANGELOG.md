@@ -18,7 +18,7 @@ below.
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
 - The phone link QR code now shows in installed desktop builds instead of an empty white frame.
 - The phone queue page now reconnects after the phone locks or loses network and refreshes the queue and playback controls, so it no longer stays out of sync with the host.
-- Transcribed lyrics no longer pick up lines such as "No annotations or descriptions. Go.". Nightingale sent Whisper an English instruction, which Whisper treats as earlier text instead of obeying, so it could repeat it in any language. Analyze a song again to fix its lyrics.
+- Transcribed lyrics no longer pick up lines such as "No annotations or descriptions. Go.". Nightingale sent Whisper an English instruction, which Whisper treats as earlier text instead of obeying, so it could repeat it in any language. Lines made only of dots, which Whisper writes where there are no words, no longer show either. Analyze a song again to fix its lyrics.
 
 ### Features
 
