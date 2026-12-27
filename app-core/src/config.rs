@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -644,7 +645,19 @@ impl AppConfig {
             &mut for_disk.plugin_settings,
         );
         if let Ok(json) = serde_json::to_string_pretty(&for_disk) {
-            let _ = std::fs::write(&path, json);
+            // Swapped in whole: a load during a save must not read half a file and reset it.
+            static SAVES: AtomicUsize = AtomicUsize::new(0);
+            let part = path.with_extension(format!(
+                "{}-{}.part",
+                std::process::id(),
+                SAVES.fetch_add(1, Ordering::Relaxed)
+            ));
+            if std::fs::write(&part, json)
+                .and_then(|()| std::fs::rename(&part, &path))
+                .is_err()
+            {
+                let _ = std::fs::remove_file(part);
+            }
         }
     }
 
