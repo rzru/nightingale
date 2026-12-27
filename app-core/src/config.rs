@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -8,7 +7,7 @@ use ts_rs::TS;
 use crate::secret;
 use crate::{
     backgrounds::{BackgroundSelection, CustomBackground},
-    cache::{CachePaths, config_path},
+    cache::{CachePaths, config_path, read_config, write_config},
     library_model::SongSort,
     playback_session::PlaybackPlayer,
 };
@@ -542,27 +541,20 @@ impl AppConfig {
     }
 
     pub fn load() -> Self {
-        let path = config_path();
-
-        let loaded = if path.is_file() {
-            std::fs::read_to_string(&path).ok().and_then(|s| {
-                let has_library_source_key = serde_json::from_str::<serde_json::Value>(&s)
-                    .ok()
-                    .and_then(|value| {
-                        value.as_object().map(|obj| {
-                            obj.contains_key("library_source")
-                                || obj.contains_key("library_sources")
-                        })
+        let loaded = read_config().and_then(|s| {
+            let has_library_source_key = serde_json::from_str::<serde_json::Value>(&s)
+                .ok()
+                .and_then(|value| {
+                    value.as_object().map(|obj| {
+                        obj.contains_key("library_source") || obj.contains_key("library_sources")
                     })
-                    .unwrap_or(false);
+                })
+                .unwrap_or(false);
 
-                serde_json::from_str::<Self>(&s)
-                    .ok()
-                    .map(|config| (config, has_library_source_key))
-            })
-        } else {
-            None
-        };
+            serde_json::from_str::<Self>(&s)
+                .ok()
+                .map(|config| (config, has_library_source_key))
+        });
 
         let (mut config, mut should_save, allow_db_source_migration) = match loaded {
             Some((mut cfg, has_library_source_key)) => {
@@ -645,19 +637,7 @@ impl AppConfig {
             &mut for_disk.plugin_settings,
         );
         if let Ok(json) = serde_json::to_string_pretty(&for_disk) {
-            // Swapped in whole: a load during a save must not read half a file and reset it.
-            static SAVES: AtomicUsize = AtomicUsize::new(0);
-            let part = path.with_extension(format!(
-                "{}-{}.part",
-                std::process::id(),
-                SAVES.fetch_add(1, Ordering::Relaxed)
-            ));
-            if std::fs::write(&part, json)
-                .and_then(|()| std::fs::rename(&part, &path))
-                .is_err()
-            {
-                let _ = std::fs::remove_file(part);
-            }
+            write_config(&json);
         }
     }
 

@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -322,6 +322,19 @@ pub(crate) fn config_path() -> PathBuf {
     default_nightingale_dir().join("config.json")
 }
 
+/// Held for each read or write, so a load never sees a save half done.
+static CONFIG_FILE: Mutex<()> = Mutex::new(());
+
+pub(crate) fn read_config() -> Option<String> {
+    let _held = CONFIG_FILE.lock().unwrap_or_else(PoisonError::into_inner);
+    std::fs::read_to_string(config_path()).ok()
+}
+
+pub(crate) fn write_config(contents: &str) {
+    let _held = CONFIG_FILE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _ = std::fs::write(config_path(), contents);
+}
+
 pub(crate) fn profiles_path() -> PathBuf {
     nightingale_dir().join("profiles.json")
 }
@@ -466,8 +479,7 @@ fn resolve_configured_path(path: PathBuf) -> Option<PathBuf> {
 }
 
 fn configured_data_path() -> Option<PathBuf> {
-    let path = config_path();
-    let content = std::fs::read_to_string(path).ok()?;
+    let content = read_config()?;
     let configured = serde_json::from_str::<DataPathOnlyConfig>(&content)
         .ok()
         .and_then(|cfg| cfg.data_path)?;
@@ -475,8 +487,7 @@ fn configured_data_path() -> Option<PathBuf> {
 }
 
 fn configured_cache_paths() -> CachePaths {
-    let path = config_path();
-    let Some(content) = std::fs::read_to_string(path).ok() else {
+    let Some(content) = read_config() else {
         return CachePaths::default();
     };
     let Some(paths) = serde_json::from_str::<PathsOnlyConfig>(&content)
