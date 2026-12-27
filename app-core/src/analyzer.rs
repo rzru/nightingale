@@ -876,6 +876,7 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
     let Some(song) = library_db::load_song_by_hash(initial_hash).ok().flatten() else {
         if !discard_cancelled_job(initial_hash, initial_hash) {
             warn!("[analyzer] Song with hash {initial_hash} not found in store, skipping");
+            remove_from_queue(initial_hash);
         }
         return;
     };
