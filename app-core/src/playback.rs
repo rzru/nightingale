@@ -809,10 +809,10 @@ pub fn shift_key(
     };
 
     if !canonical_target_exists && !target_is_original_key {
+        // `pitch_ratio` is relative to the original key, so never start from a shifted variant.
         let source_key = song
-            .override_key
+            .key
             .clone()
-            .or(song.key.clone())
             .ok_or_else(|| NightingaleError::Other("No source key available".into()))?;
         let (source_inst, source_voc) =
             resolve_canonical_stems_for_key(&cache, file_hash, &song, &source_key)?;
