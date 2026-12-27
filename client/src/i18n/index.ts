@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react';
 import de from './translations/de.json';
 import en from './translations/en.json';
 import fr from './translations/fr.json';
-import zhCn from './translations/zh-cn.json';
 import ru from './translations/ru.json';
+import zhCn from './translations/zh-cn.json';
 
 const RTL_LANGUAGES = new Set<string>(['ar', 'fa', 'he', 'ur']);
 
@@ -19,7 +19,7 @@ type PluralKeyOf<Key extends string> = Key extends `${infer Base}.other`
   : never;
 export type PluralKey = PluralKeyOf<TranslationKey>;
 
-const catalogs = { en, de, fr, 'zh-cn': zhCn, ru } satisfies Record<
+const catalogs = { en, de, fr, ru, 'zh-cn': zhCn } satisfies Record<
   string,
   Record<TranslationKey, string>
 >;
@@ -36,8 +36,8 @@ const languageLabels = {
   de: 'languages.german',
   en: 'languages.english',
   fr: 'languages.french',
-  'zh-cn': 'languages.simplifiedChinese',
   ru: 'languages.russian',
+  'zh-cn': 'languages.simplifiedChinese',
 } satisfies Record<Locale, TranslationKey>;
 
 export const LANGUAGE_OPTIONS: { value: LanguagePreference; label: TranslationKey }[] = [
