@@ -15,6 +15,7 @@ below.
 
 ### Fixes
 
+- Changing the key of a song that is already in another key now gives the right pitch. Going from -2 to -3, for example, gave -5. Files made with the wrong pitch stay in the cache until the song is fully analyzed again.
 - Nightingale can connect to Jellyfin servers that have legacy authorization turned off, the default since Jellyfin 12. It now sends its client details in the standard `Authorization` header instead of only `X-Emby-Authorization`, which those servers ignore. A failed connection test or login on desktop also shows the error text instead of "undefined".
 - The phone link QR code now shows in installed desktop builds instead of an empty white frame.
 - The phone queue page now reconnects after the phone locks or loses network and refreshes the queue and playback controls, so it no longer stays out of sync with the host.
